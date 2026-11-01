@@ -1,0 +1,52 @@
+{
+  "name": "termix-plugin-scrcpy",
+  "private": true,
+  "version": "0.1.4",
+  "description": "Termix plugin POC for scrcpy Android screen mirroring over Wi-Fi ADB",
+  "type": "module",
+  "scripts": {
+    "build": "termix-plugin build",
+    "test": "termix-plugin test",
+    "typecheck": "tsc -p .",
+    "validate": "termix-plugin validate",
+    "pack": "termix-plugin pack"
+  },
+  "dependencies": {
+    "@yume-chan/adb": "^2.6.4",
+    "@yume-chan/adb-credential-web": "^2.1.0",
+    "@yume-chan/adb-scrcpy": "^2.3.2",
+    "@yume-chan/fetch-scrcpy-server": "^1.0.0",
+    "@yume-chan/scrcpy": "^2.3.0",
+    "@yume-chan/scrcpy-decoder-webcodecs": "^2.5.3",
+    "@yume-chan/stream-extra": "^2.6.1",
+    "lucide-react": "^1.76.0"
+  },
+  "devDependencies": {
+    "@termix-ssh/plugin-sdk": "^2.11.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@types/ws": "^8.18.2",
+    "i18next": "^26.7.2",
+    "jsdom": "^31.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-i18next": "^17.1.13",
+    "sonner": "^2.0.8",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.1",
+    "ws": "^8.18.0"
+  },
+  "peerDependencies": {
+    "@termix-ssh/plugin-sdk": "^2.0.0",
+    "express": "^5.2.1",
+    "react": "^19.2.8",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

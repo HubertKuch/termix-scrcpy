@@ -1,0 +1,15 @@
+{
+  "plugin": {
+    "name": "Scrcpy",
+    "description": "Mirror and control Android devices over Wi-Fi ADB directly inside a Termix tab (POC)."
+  },
+  "tab": {
+    "title": "Scrcpy"
+  },
+  "permissions": {
+    "use": {
+      "title": "Use Scrcpy",
+      "description": "Open the Scrcpy tab and connect to Android devices over Wi-Fi ADB."
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "termix-scrcpy",
+  "name": "Scrcpy",
+  "version": "0.1.4",
+  "description": "Mirror and control Android devices over Wi-Fi ADB directly inside a Termix tab (POC).",
+  "author": {
+    "name": "Termix Scrcpy POC"
+  },
+  "license": "Apache-2.0",
+  "category": "Terminal",
+  "icon": "Smartphone",
+  "features": [
+    "Live Android screen mirroring inside Termix via WebCodecs",
+    "Direct Wi-Fi ADB (TCP) and local ADB server wireless debugging support",
+    "Mouse, touch, scroll, and Android navigation key forwarding"
+  ],
+  "env": [],
+  "engine": {
+    "termix": ">=26.11.2-0",
+    "api": "^2.0.0"
+  },
+  "capabilities": [
+    "kv:own",
+    "network:serve",
+    "network:sockets",
+    "ui:surface"
+  ],
+  "contributes": {
+    "tabs": [
+      {
+        "id": "scrcpy",
+        "titleKey": "tab.title",
+        "icon": "Smartphone",
+        "openFrom": ["rail", "palette"]
+      }
+    ],
+    "permissions": [
+      {
+        "name": "use",
+        "titleKey": "permissions.use.title",
+        "descriptionKey": "permissions.use.description",
+        "defaultRoles": ["admin", "user"]
+      }
+    ],
+    "mobile": {
+      "mode": "webview",
+      "views": ["scrcpy"]
+    }
+  },
+  "locales": "locales",
+  "platforms": ["linux", "win32", "darwin"]
+}
