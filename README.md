@@ -21,4 +21,4 @@ npm run validate
 npm run pack
 ```
 
-This produces `termix-scrcpy-0.1.0.tmxplug` which can be installed in Termix.
+This produces `termix-scrcpy-0.1.4.tmxplug` which can be installed in Termix.
