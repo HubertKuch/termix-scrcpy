@@ -6,47 +6,60 @@ import type { PluginLogger } from "@termix-ssh/plugin-sdk/backend";
 
 export type ConnectionMode = "direct" | "adb-server";
 
-export interface TcpTargetToken {
+/** A checked target: `address` is already resolved and allowed by policy. */
+export interface TcpTarget {
   userId: string;
-  host: string;
-  port: number;
   mode: ConnectionMode;
+  /** What the user asked for, for logs only. */
+  label: string;
+  address: string;
+  port: number;
+}
+
+interface StoredToken extends TcpTarget {
   expiresAt: number;
 }
 
-const TOKEN_TTL_MS = 5 * 60 * 1000;
+export const TOKEN_TTL_MS = 60 * 1000;
+export const MAX_PENDING_TOKENS_PER_USER = 20;
 const CONNECT_TIMEOUT_MS = 10_000;
+/** Bytes the browser may send before the TCP connect finishes. */
+const MAX_PENDING_BYTES = 1024 * 1024;
+/** Pause the TCP read side while the WebSocket has this much unsent. */
+const WS_HIGH_WATER_BYTES = 4 * 1024 * 1024;
+
+export class TooManyRequestsError extends Error {}
 
 /**
- * Stores short-lived, user-scoped TCP proxy tokens minted by authenticated HTTP routes.
- * Direct ADB connections consume the token once; adb-server mode allows reusing it
- * during its TTL because AdbServerClient opens multiple short-lived control sockets.
+ * Short-lived, single-use tokens minted by the authenticated /sessions route.
+ * The WebSocket upgrade presents one to open exactly one TCP tunnel.
  */
 export class TcpSessionTokenStore {
-  private readonly tokens = new Map<string, TcpTargetToken>();
+  private readonly tokens = new Map<string, StoredToken>();
 
-  mint(params: {
-    userId: string;
-    host: string;
-    port: number;
-    mode: ConnectionMode;
-  }): { token: string; expiresAt: number } {
+  mint(target: TcpTarget): { token: string; expiresAt: number } {
     this.prune();
+    let pending = 0;
+    for (const entry of this.tokens.values()) {
+      if (entry.userId === target.userId) pending++;
+    }
+    if (pending >= MAX_PENDING_TOKENS_PER_USER) {
+      throw new TooManyRequestsError("Too many pending connection requests");
+    }
     const token = crypto.randomBytes(24).toString("base64url");
     const expiresAt = Date.now() + TOKEN_TTL_MS;
-    this.tokens.set(token, { ...params, expiresAt });
+    this.tokens.set(token, { ...target, expiresAt });
     return { token, expiresAt };
   }
 
-  authorize(token: string, userId: string): TcpTargetToken | null {
+  /** Consumes the token. Returns null if unknown, expired or someone else's. */
+  consume(token: string, userId: string): TcpTarget | null {
     this.prune();
     const entry = this.tokens.get(token);
-    if (!entry) return null;
-    if (!userId || entry.userId !== userId) return null;
-    if (entry.mode === "direct") {
-      this.tokens.delete(token);
-    }
-    return entry;
+    if (!entry || !userId || entry.userId !== userId) return null;
+    this.tokens.delete(token);
+    const { expiresAt: _expiresAt, ...target } = entry;
+    return target;
   }
 
   clear(): void {
@@ -56,10 +69,34 @@ export class TcpSessionTokenStore {
   private prune(): void {
     const now = Date.now();
     for (const [key, entry] of this.tokens) {
-      if (entry.expiresAt <= now) {
-        this.tokens.delete(key);
-      }
+      if (entry.expiresAt <= now) this.tokens.delete(key);
     }
+  }
+}
+
+/** Open tunnels per user, so one account cannot exhaust the host's sockets. */
+export class TunnelRegistry {
+  private readonly open = new Map<string, Set<() => void>>();
+
+  constructor(private readonly maxPerUser: () => number) {}
+
+  /** Registers a tunnel. Returns a release function, or null over the limit. */
+  acquire(userId: string, close: () => void): (() => void) | null {
+    const set = this.open.get(userId) ?? new Set();
+    if (set.size >= this.maxPerUser()) return null;
+    set.add(close);
+    this.open.set(userId, set);
+    return () => {
+      set.delete(close);
+      if (set.size === 0) this.open.delete(userId);
+    };
+  }
+
+  closeAll(): void {
+    for (const set of this.open.values()) {
+      for (const close of [...set]) close();
+    }
+    this.open.clear();
   }
 }
 
@@ -69,17 +106,7 @@ function toBuffer(data: unknown): Buffer {
   if (ArrayBuffer.isView(data)) {
     return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   }
-  if (Array.isArray(data)) {
-    return Buffer.concat(data.map((item) => toBuffer(item)));
-  }
-  if (
-    data &&
-    typeof data === "object" &&
-    (data as { type?: unknown }).type === "Buffer" &&
-    Array.isArray((data as { data?: unknown }).data)
-  ) {
-    return Buffer.from((data as { data: number[] }).data);
-  }
+  if (Array.isArray(data)) return Buffer.concat(data.map(toBuffer));
   return Buffer.from(String(data));
 }
 
@@ -87,46 +114,50 @@ export function extractTokenFromRequest(request: unknown): string | null {
   const req = request as Partial<IncomingMessage> | undefined;
   const rawUrl = typeof req?.url === "string" ? req.url : "/";
   try {
-    const parsed = new URL(rawUrl, "http://localhost");
-    return parsed.searchParams.get("token");
+    return new URL(rawUrl, "http://localhost").searchParams.get("token");
   } catch {
     return null;
   }
 }
 
 /**
- * Bridges an authenticated Termix WebSocket connection to a raw TCP socket
- * toward the target Android adbd daemon or local ADB server.
+ * Bridges an authenticated Termix WebSocket to a raw TCP socket toward the
+ * target adbd daemon or the admin-configured ADB server.
  */
 export function bridgeWebSocketToTcp(params: {
   ws: WebSocket;
   request: unknown;
   userId: string;
   tokenStore: TcpSessionTokenStore;
+  tunnels: TunnelRegistry;
   log: PluginLogger;
 }): void {
-  const { ws, request, userId, tokenStore, log } = params;
+  const { ws, request, userId, tokenStore, tunnels, log } = params;
   const rawToken = extractTokenFromRequest(request);
-  const target = rawToken ? tokenStore.authorize(rawToken, userId) : null;
+  const target = rawToken ? tokenStore.consume(rawToken, userId) : null;
 
   if (!target) {
     ws.close(1008, "Unauthorized or expired session token");
     return;
   }
 
-  const tcp = net.createConnection({ host: target.host, port: target.port });
-  tcp.setNoDelay(true);
-  tcp.setTimeout(CONNECT_TIMEOUT_MS);
-
   let closed = false;
-  const pendingOutbound: Buffer[] = [];
   let tcpReady = false;
+  let pendingBytes = 0;
+  let bytesUp = 0;
+  let bytesDown = 0;
+  const pendingOutbound: Buffer[] = [];
+  const startedAt = Date.now();
+  const where = `${target.label} (${target.address}:${target.port})`;
+
+  let tcp: net.Socket | null = null;
 
   const teardown = (wsCode = 1000, wsReason = "Closed") => {
     if (closed) return;
     closed = true;
+    release?.();
     pendingOutbound.length = 0;
-    if (!tcp.destroyed) tcp.destroy();
+    if (tcp && !tcp.destroyed) tcp.destroy();
     if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) {
       try {
         ws.close(wsCode, wsReason);
@@ -134,53 +165,83 @@ export function bridgeWebSocketToTcp(params: {
         ws.terminate();
       }
     }
+    log.info(
+      `tunnel closed user=${userId} mode=${target.mode} target=${where} ` +
+        `up=${bytesUp} down=${bytesDown} durationMs=${Date.now() - startedAt} reason="${wsReason}"`,
+    );
   };
 
-  tcp.once("connect", () => {
+  const release = tunnels.acquire(userId, () => teardown(1001, "Plugin stopping"));
+  if (!release) {
+    log.warn(`tunnel refused user=${userId} target=${where}: tunnel limit reached`);
+    ws.close(1013, "Too many open connections");
+    return;
+  }
+
+  log.info(`tunnel open user=${userId} mode=${target.mode} target=${where}`);
+
+  const socket = net.createConnection({ host: target.address, port: target.port });
+  tcp = socket;
+  socket.setNoDelay(true);
+  socket.setTimeout(CONNECT_TIMEOUT_MS);
+
+  socket.once("connect", () => {
     tcpReady = true;
-    tcp.setTimeout(0);
-    for (const chunk of pendingOutbound.splice(0)) {
-      if (!tcp.destroyed) tcp.write(chunk);
+    socket.setTimeout(0);
+    for (const chunk of pendingOutbound.splice(0)) socket.write(chunk);
+    pendingBytes = 0;
+  });
+
+  socket.on("timeout", () => teardown(1011, "TCP connect timeout"));
+
+  socket.on("data", (chunk: Buffer) => {
+    if (closed || ws.readyState !== ws.OPEN) return;
+    bytesDown += chunk.length;
+    ws.send(chunk, { binary: true });
+    if (ws.bufferedAmount > WS_HIGH_WATER_BYTES) {
+      socket.pause();
+      const resume = () => {
+        if (closed) return;
+        if (ws.bufferedAmount > WS_HIGH_WATER_BYTES / 2) {
+          setTimeout(resume, 10);
+        } else {
+          socket.resume();
+        }
+      };
+      setTimeout(resume, 10);
     }
   });
 
-  tcp.on("timeout", () => {
-    log.warn(`TCP connect timeout to ${target.host}:${target.port}`);
-    teardown(1011, "TCP connect timeout");
-  });
-
-  tcp.on("data", (chunk: Buffer) => {
-    if (closed || ws.readyState !== ws.OPEN) return;
-    ws.send(chunk, { binary: true });
-  });
-
-  tcp.on("error", (err) => {
-    log.warn(`TCP error (${target.host}:${target.port}): ${err.message}`);
+  socket.on("error", (err) => {
+    log.warn(`tunnel error user=${userId} target=${where}: ${err.message}`);
     teardown(1011, err.message.slice(0, 120));
   });
 
-  tcp.once("close", () => {
-    teardown(1000, "TCP closed");
-  });
+  socket.once("close", () => teardown(1000, "TCP closed"));
 
   ws.on("message", (raw) => {
     if (closed) return;
     const chunk = toBuffer(raw);
+    bytesUp += chunk.length;
     if (!tcpReady) {
+      pendingBytes += chunk.length;
+      if (pendingBytes > MAX_PENDING_BYTES) {
+        teardown(1009, "Too much data before connect");
+        return;
+      }
       pendingOutbound.push(chunk);
       return;
     }
-    if (!tcp.destroyed) {
-      tcp.write(chunk);
+    if (!socket.write(chunk)) {
+      // TCP side is slow: stop reading the WebSocket until it drains.
+      ws.pause();
+      socket.once("drain", () => ws.resume());
     }
   });
 
-  ws.once("close", () => {
-    teardown();
-  });
-
+  ws.once("close", () => teardown());
   ws.on("error", (err) => {
-    log.warn(`WebSocket error: ${err.message}`);
+    log.warn(`tunnel websocket error user=${userId}: ${err.message}`);
     teardown(1011, "WebSocket error");
   });
 }

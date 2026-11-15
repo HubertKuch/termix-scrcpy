@@ -31,7 +31,10 @@
         "id": "scrcpy",
         "titleKey": "tab.title",
         "icon": "Smartphone",
-        "openFrom": ["rail", "palette"]
+        "openFrom": [
+          "rail",
+          "palette"
+        ]
       }
     ],
     "permissions": [
@@ -39,14 +42,77 @@
         "name": "use",
         "titleKey": "permissions.use.title",
         "descriptionKey": "permissions.use.description",
-        "defaultRoles": ["admin", "user"]
+        "defaultRoles": [
+          "admin",
+          "user"
+        ]
+      },
+      {
+        "name": "adb-server",
+        "titleKey": "permissions.adbServer.title",
+        "descriptionKey": "permissions.adbServer.description",
+        "defaultRoles": [
+          "admin"
+        ]
       }
     ],
     "mobile": {
       "mode": "webview",
-      "views": ["scrcpy"]
+      "views": [
+        "scrcpy"
+      ]
+    },
+    "settings": {
+      "admin": [
+        {
+          "key": "allowedNetworks",
+          "type": "string",
+          "labelKey": "settings.allowedNetworks.label",
+          "descriptionKey": "settings.allowedNetworks.description",
+          "default": "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7",
+          "group": "settings.groups.network"
+        },
+        {
+          "key": "allowPublicTargets",
+          "type": "boolean",
+          "labelKey": "settings.allowPublicTargets.label",
+          "descriptionKey": "settings.allowPublicTargets.description",
+          "default": false,
+          "group": "settings.groups.network"
+        },
+        {
+          "key": "allowedPorts",
+          "type": "string",
+          "labelKey": "settings.allowedPorts.label",
+          "descriptionKey": "settings.allowedPorts.description",
+          "default": "5555, 30000-49999",
+          "group": "settings.groups.network"
+        },
+        {
+          "key": "adbServerAddress",
+          "type": "string",
+          "labelKey": "settings.adbServerAddress.label",
+          "descriptionKey": "settings.adbServerAddress.description",
+          "default": "127.0.0.1:5037",
+          "group": "settings.groups.network"
+        },
+        {
+          "key": "maxTunnelsPerUser",
+          "type": "number",
+          "labelKey": "settings.maxTunnelsPerUser.label",
+          "descriptionKey": "settings.maxTunnelsPerUser.description",
+          "default": 8,
+          "group": "settings.groups.network",
+          "min": 1,
+          "max": 64
+        }
+      ]
     }
   },
   "locales": "locales",
-  "platforms": ["linux", "win32", "darwin"]
+  "platforms": [
+    "linux",
+    "win32",
+    "darwin"
+  ]
 }

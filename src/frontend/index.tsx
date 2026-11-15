@@ -24,10 +24,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
-import {
-  type TabProps,
-  type TermixApp,
-} from "@termix-ssh/plugin-sdk/frontend";
+import { type TabProps, type TermixApp } from "@termix-ssh/plugin-sdk/frontend";
 import {
   Select,
   SelectContent,
@@ -63,9 +60,11 @@ interface SavedDevice {
   label: string;
   host: string;
   port: number;
-  mode: ConnectionMode;
   updatedAt: number;
 }
+
+type SessionEndpoint =
+  { mode: "direct"; host: string; port: number } | { mode: "adb-server" };
 
 interface AdbDeviceSummary {
   serial: string;
@@ -75,10 +74,13 @@ interface AdbDeviceSummary {
 
 function buildOpenWsTarget(
   app: TermixApp,
-  endpoint: { mode: ConnectionMode; host: string; port: number },
+  endpoint: SessionEndpoint,
 ): OpenWsTarget {
   return async () => {
-    const { data } = await app.api.post<{ token: string }>("/sessions", endpoint);
+    const { data } = await app.api.post<{ token: string }>(
+      "/sessions",
+      endpoint,
+    );
     const target = await app.wsUrl("/tcp");
     if (!target) {
       throw new Error("Could not resolve Termix WebSocket URL");
@@ -97,8 +99,7 @@ function createScrcpyTab(app: TermixApp) {
     const [mode, setMode] = useState<ConnectionMode>("direct");
     const [host, setHost] = useState("192.168.1.100");
     const [port, setPort] = useState("5555");
-    const [serverHost, setServerHost] = useState("127.0.0.1");
-    const [serverPort, setServerPort] = useState("5037");
+    const [canUseAdbServer, setCanUseAdbServer] = useState(false);
 
     // Wireless debugging pairing & connect via ADB server
     const [pairAddress, setPairAddress] = useState("");
@@ -147,6 +148,10 @@ function createScrcpyTab(app: TermixApp) {
       if (isVisible) void loadSavedDevices();
     }, [isVisible, loadSavedDevices]);
 
+    useEffect(() => {
+      void app.hasPermission("adb-server").then(setCanUseAdbServer);
+    }, []);
+
     const cancelConnect = useCallback(() => {
       connectRunRef.current += 1;
       connectAbortRef.current?.abort();
@@ -179,19 +184,11 @@ function createScrcpyTab(app: TermixApp) {
     }, []);
 
     const saveCurrentTarget = useCallback(
-      async (targetHost: string, targetPort: number, targetMode: ConnectionMode) => {
+      async (targetHost: string, targetPort: number) => {
         try {
           const { data } = await app.api.post<{ devices: SavedDevice[] }>(
             "/devices",
-            {
-              host: targetHost,
-              port: targetPort,
-              mode: targetMode,
-              label:
-                targetMode === "adb-server"
-                  ? `ADB Server ${targetHost}:${targetPort}`
-                  : `${targetHost}:${targetPort}`,
-            },
+            { host: targetHost, port: targetPort },
           );
           setSavedDevices(data.devices ?? []);
         } catch {
@@ -213,14 +210,10 @@ function createScrcpyTab(app: TermixApp) {
     }, []);
 
     const makeServerClient = useCallback((): AdbServerClient => {
-      const parsedPort = Number(serverPort) || 5037;
-      const openTarget = buildOpenWsTarget(app, {
-        mode: "adb-server",
-        host: serverHost.trim() || "127.0.0.1",
-        port: parsedPort,
-      });
-      return createWsAdbServerClient(openTarget);
-    }, [serverHost, serverPort]);
+      return createWsAdbServerClient(
+        buildOpenWsTarget(app, { mode: "adb-server" }),
+      );
+    }, []);
 
     const refreshServerDevices = useCallback(async () => {
       setError(null);
@@ -293,7 +286,10 @@ function createScrcpyTab(app: TermixApp) {
 
       try {
         const parsedMaxSize = Math.max(320, Number(maxSize) || 1080);
-        const parsedBitRate = Math.max(500_000, (Number(bitRateMbps) || 4) * 1_000_000);
+        const parsedBitRate = Math.max(
+          500_000,
+          (Number(bitRateMbps) || 4) * 1_000_000,
+        );
         const parsedMaxFps = Math.max(15, Math.min(120, Number(maxFps) || 60));
 
         let adb;
@@ -324,16 +320,10 @@ function createScrcpyTab(app: TermixApp) {
             abortController.signal,
             appendLog,
           );
-          void saveCurrentTarget(cleanHost, parsedPort, "direct");
+          void saveCurrentTarget(cleanHost, parsedPort);
         } else {
-          const cleanServerHost = serverHost.trim() || "127.0.0.1";
-          const parsedServerPort = Number(serverPort) || 5037;
           const client = createWsAdbServerClient(
-            buildOpenWsTarget(app, {
-              mode: "adb-server",
-              host: cleanServerHost,
-              port: parsedServerPort,
-            }),
+            buildOpenWsTarget(app, { mode: "adb-server" }),
             abortController.signal,
           );
           const targetSerial = selectedSerial || serverDevices[0]?.serial;
@@ -341,7 +331,6 @@ function createScrcpyTab(app: TermixApp) {
           adb = await client.createAdb(
             targetSerial ? { serial: targetSerial } : { tcp: true },
           );
-          void saveCurrentTarget(cleanServerHost, parsedServerPort, "adb-server");
         }
 
         const handle = await startScrcpySession({
@@ -419,9 +408,7 @@ function createScrcpyTab(app: TermixApp) {
       if (!coords) return;
 
       const pointerId =
-        e.pointerType === "touch"
-          ? BigInt(e.pointerId)
-          : ScrcpyPointerId.Mouse;
+        e.pointerType === "touch" ? BigInt(e.pointerId) : ScrcpyPointerId.Mouse;
 
       if (action === AndroidMotionEventAction.Down) {
         activePointerIdRef.current = e.pointerId;
@@ -542,25 +529,30 @@ function createScrcpyTab(app: TermixApp) {
             >
               Direct TCP (IP:5555)
             </button>
-            <button
-              type="button"
-              disabled={connected || connecting}
-              onClick={() => setMode("adb-server")}
-              className={`rounded border px-2 py-1 text-xs ${
-                mode === "adb-server"
-                  ? "border-primary font-semibold"
-                  : "border-border text-muted-foreground"
-              }`}
-            >
-              ADB Server (5037)
-            </button>
+            {canUseAdbServer && (
+              <button
+                type="button"
+                disabled={connected || connecting}
+                onClick={() => setMode("adb-server")}
+                className={`rounded border px-2 py-1 text-xs ${
+                  mode === "adb-server"
+                    ? "border-primary font-semibold"
+                    : "border-border text-muted-foreground"
+                }`}
+              >
+                ADB Server
+              </button>
+            )}
           </div>
         </div>
 
         {!connected && (
           <div
             onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => {
-              if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
+              if (
+                e.key === "Enter" &&
+                (e.target as HTMLElement)?.tagName === "INPUT"
+              ) {
                 e.preventDefault();
                 void connect();
               }
@@ -570,7 +562,9 @@ function createScrcpyTab(app: TermixApp) {
             {mode === "direct" ? (
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">Device IP</span>
+                  <span className="text-xs text-muted-foreground">
+                    Device IP
+                  </span>
                   <input
                     className="w-44 rounded border border-border bg-transparent px-2 py-1"
                     value={host}
@@ -580,7 +574,9 @@ function createScrcpyTab(app: TermixApp) {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">ADB Port</span>
+                  <span className="text-xs text-muted-foreground">
+                    ADB Port
+                  </span>
                   <input
                     className="w-24 rounded border border-border bg-transparent px-2 py-1"
                     value={port}
@@ -590,7 +586,9 @@ function createScrcpyTab(app: TermixApp) {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">Max Size</span>
+                  <span className="text-xs text-muted-foreground">
+                    Max Size
+                  </span>
                   <input
                     className="w-20 rounded border border-border bg-transparent px-2 py-1"
                     value={maxSize}
@@ -636,22 +634,6 @@ function createScrcpyTab(app: TermixApp) {
             ) : (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-end gap-2">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">ADB Server Host</span>
-                    <input
-                      className="w-36 rounded border border-border bg-transparent px-2 py-1"
-                      value={serverHost}
-                      onChange={(e) => setServerHost(e.target.value)}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Port</span>
-                    <input
-                      className="w-20 rounded border border-border bg-transparent px-2 py-1"
-                      value={serverPort}
-                      onChange={(e) => setServerPort(e.target.value)}
-                    />
-                  </label>
                   <button
                     type="button"
                     onClick={() => void refreshServerDevices()}
@@ -748,14 +730,9 @@ function createScrcpyTab(app: TermixApp) {
                     <button
                       type="button"
                       onClick={() => {
-                        setMode(d.mode);
-                        if (d.mode === "direct") {
-                          setHost(d.host);
-                          setPort(String(d.port));
-                        } else {
-                          setServerHost(d.host);
-                          setServerPort(String(d.port));
-                        }
+                        setMode("direct");
+                        setHost(d.host);
+                        setPort(String(d.port));
                       }}
                       className="hover:underline"
                     >
@@ -828,7 +805,9 @@ function createScrcpyTab(app: TermixApp) {
             </button>
             <button
               type="button"
-              onClick={() => void sessionRef.current?.controller?.rotateDevice()}
+              onClick={() =>
+                void sessionRef.current?.controller?.rotateDevice()
+              }
               className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs"
             >
               <RotateCw className="h-3.5 w-3.5" /> Rotate
@@ -853,8 +832,12 @@ function createScrcpyTab(app: TermixApp) {
           <canvas
             ref={canvasRef}
             onContextMenu={(e) => e.preventDefault()}
-            onPointerDown={(e) => handlePointer(AndroidMotionEventAction.Down, e)}
-            onPointerMove={(e) => handlePointer(AndroidMotionEventAction.Move, e)}
+            onPointerDown={(e) =>
+              handlePointer(AndroidMotionEventAction.Down, e)
+            }
+            onPointerMove={(e) =>
+              handlePointer(AndroidMotionEventAction.Move, e)
+            }
             onPointerUp={(e) => handlePointer(AndroidMotionEventAction.Up, e)}
             onPointerCancel={(e) =>
               handlePointer(AndroidMotionEventAction.Cancel, e)
@@ -864,10 +847,13 @@ function createScrcpyTab(app: TermixApp) {
           />
           {!connected && !connecting && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center text-xs text-muted-foreground">
-              <p>Direct TCP requires ADB listening on TCP (e.g. `adb tcpip 5555`).</p>
+              <p>
+                Direct TCP requires ADB listening on TCP (e.g. `adb tcpip
+                5555`).
+              </p>
               <p>
                 Android 11+ Wireless Debugging with pairing code works via ADB
-                Server mode (port 5037).
+                Server mode (needs the ADB server permission).
               </p>
             </div>
           )}

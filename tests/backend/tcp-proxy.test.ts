@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   bridgeWebSocketToTcp,
   TcpSessionTokenStore,
+  TunnelRegistry,
+  TooManyRequestsError,
+  MAX_PENDING_TOKENS_PER_USER,
 } from "../../src/backend/tcp-proxy.js";
 
 const silentLog = {
@@ -23,36 +26,41 @@ afterEach(async () => {
   }
 });
 
-describe("TcpSessionTokenStore", () => {
-  it("consumes direct tokens once and rejects mismatched users", () => {
-    const store = new TcpSessionTokenStore();
-    const { token } = store.mint({
-      userId: "user-1",
-      host: "192.168.1.50",
-      port: 5555,
-      mode: "direct",
-    });
+const target = {
+  userId: "user-1",
+  mode: "direct" as const,
+  label: "phone",
+  address: "192.168.1.50",
+  port: 5555,
+};
 
-    expect(store.authorize(token, "user-2")).toBeNull();
-    expect(store.authorize(token, "user-1")).toMatchObject({
-      host: "192.168.1.50",
-      port: 5555,
-      mode: "direct",
-    });
-    expect(store.authorize(token, "user-1")).toBeNull();
+describe("TcpSessionTokenStore", () => {
+  it("consumes tokens once and rejects other users", () => {
+    const store = new TcpSessionTokenStore();
+    const { token } = store.mint(target);
+
+    expect(store.consume(token, "user-2")).toBeNull();
+    expect(store.consume(token, "user-1")).toMatchObject({ address: "192.168.1.50", port: 5555 });
+    expect(store.consume(token, "user-1")).toBeNull();
   });
 
-  it("allows reusing adb-server tokens within TTL for the same user", () => {
+  it("limits pending tokens per user", () => {
     const store = new TcpSessionTokenStore();
-    const { token } = store.mint({
-      userId: "user-1",
-      host: "127.0.0.1",
-      port: 5037,
-      mode: "adb-server",
-    });
+    for (let i = 0; i < MAX_PENDING_TOKENS_PER_USER; i++) store.mint(target);
+    expect(() => store.mint(target)).toThrow(TooManyRequestsError);
+    expect(() => store.mint({ ...target, userId: "user-2" })).not.toThrow();
+  });
+});
 
-    expect(store.authorize(token, "user-1")).not.toBeNull();
-    expect(store.authorize(token, "user-1")).not.toBeNull();
+describe("TunnelRegistry", () => {
+  it("refuses tunnels over the per-user limit and frees slots on release", () => {
+    const registry = new TunnelRegistry(() => 2);
+    const a = registry.acquire("u", () => {});
+    const b = registry.acquire("u", () => {});
+    expect(a && b).toBeTruthy();
+    expect(registry.acquire("u", () => {})).toBeNull();
+    a!();
+    expect(registry.acquire("u", () => {})).not.toBeNull();
   });
 });
 
@@ -68,7 +76,8 @@ describe("bridgeWebSocketToTcp", () => {
     const store = new TcpSessionTokenStore();
     const { token } = store.mint({
       userId: "user-1",
-      host: "127.0.0.1",
+      label: "test",
+      address: "127.0.0.1",
       port: tcpPort,
       mode: "direct",
     });
@@ -84,6 +93,7 @@ describe("bridgeWebSocketToTcp", () => {
         request,
         userId: "user-1",
         tokenStore: store,
+        tunnels: new TunnelRegistry(() => 4),
         log: silentLog,
       });
     });

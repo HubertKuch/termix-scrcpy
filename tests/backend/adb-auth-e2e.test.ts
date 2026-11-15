@@ -7,6 +7,7 @@ import { decodeUtf8, encodeUtf8 } from "@yume-chan/struct";
 import {
   bridgeWebSocketToTcp,
   TcpSessionTokenStore,
+  TunnelRegistry,
 } from "../../src/backend/tcp-proxy.js";
 import { connectDirectAdb } from "../../src/frontend/adb-ws-stream.js";
 
@@ -89,7 +90,8 @@ describe("ADB daemon auth over WS->TCP bridge", () => {
     const store = new TcpSessionTokenStore();
     const { token } = store.mint({
       userId: "user-1",
-      host: "127.0.0.1",
+      label: "test",
+      address: "127.0.0.1",
       port: tcpPort,
       mode: "direct",
     });
@@ -105,6 +107,7 @@ describe("ADB daemon auth over WS->TCP bridge", () => {
         request,
         userId: "user-1",
         tokenStore: store,
+        tunnels: new TunnelRegistry(() => 4),
         log: silentLog,
       });
     });

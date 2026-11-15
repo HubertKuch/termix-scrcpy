@@ -10,6 +10,35 @@
     "use": {
       "title": "Use Scrcpy",
       "description": "Open the Scrcpy tab and connect to Android devices over Wi-Fi ADB."
+    },
+    "adbServer": {
+      "title": "Use the host ADB server",
+      "description": "Connect through the ADB server running on the Termix host. Gives access to every device paired with that server."
+    }
+  },
+  "settings": {
+    "groups": {
+      "network": "Network access"
+    },
+    "allowedNetworks": {
+      "label": "Allowed private networks",
+      "description": "CIDRs (comma separated) devices may be reached in. Loopback and link-local addresses are always blocked."
+    },
+    "allowPublicTargets": {
+      "label": "Allow public addresses",
+      "description": "Let users connect to devices on public (internet) IP addresses."
+    },
+    "allowedPorts": {
+      "label": "Allowed ports",
+      "description": "Ports or ranges for direct connections, e.g. 5555, 30000-49999 (Android wireless debugging)."
+    },
+    "adbServerAddress": {
+      "label": "ADB server address",
+      "description": "IP:port of the ADB server used by ADB Server mode."
+    },
+    "maxTunnelsPerUser": {
+      "label": "Max connections per user",
+      "description": "Open TCP tunnels one user may hold at once."
     }
   }
 }
