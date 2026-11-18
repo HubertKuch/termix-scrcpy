@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import type { SavedDevice } from "../api.js";
 
 export function SavedDeviceList({
@@ -10,10 +11,11 @@ export function SavedDeviceList({
   onPick: (device: SavedDevice) => void;
   onRemove: (device: SavedDevice) => void;
 }) {
+  const { t } = useTranslation();
   if (devices.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-      <span className="text-xs text-muted-foreground">Recent:</span>
+      <span className="text-xs text-muted-foreground">{t("ui.recent")}</span>
       {devices.map((d) => (
         <span
           key={d.id}
@@ -24,7 +26,7 @@ export function SavedDeviceList({
           </button>
           <button
             type="button"
-            aria-label={`Remove ${d.label}`}
+            aria-label={t("ui.action.remove", { label: d.label })}
             onClick={() => onRemove(d)}
             className="text-muted-foreground hover:text-destructive"
           >

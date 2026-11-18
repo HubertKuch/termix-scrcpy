@@ -2,6 +2,7 @@ import { MonitorSmartphone, RefreshCw, Wifi } from "lucide-react";
 import { useState } from "react";
 import type { AdbServerClient } from "@yume-chan/adb";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@termix-ssh/plugin-sdk/ui";
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import { errorMessage } from "../api.js";
 import { ConnectButtons } from "./ConnectButtons.js";
 import { buttonClass, inputClass } from "./styles.js";
@@ -35,6 +36,7 @@ export function AdbServerPanel({
   /** Stream settings fields. */
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const [devices, setDevices] = useState<ServerDevice[]>([]);
   const [selected, setSelected] = useState("");
   const [pairAddress, setPairAddress] = useState("");
@@ -48,20 +50,20 @@ export function AdbServerPanel({
       await action();
     } catch (err) {
       onError(errorMessage(err));
-      onStatus("Error");
+      onStatus(t("ui.status.error"));
     }
   };
 
   const refresh = () =>
     run(async () => {
-      onStatus("Querying ADB server...");
+      onStatus(t("ui.status.querying"));
       const list = (await makeClient().getDevices()).map((d) => ({
         serial: d.serial,
         model: d.model,
       }));
       setDevices(list);
       if (list.length > 0 && !selected) setSelected(list[0]!.serial);
-      onStatus(`ADB server ready (${list.length} device(s))`);
+      onStatus(t("ui.status.serverReady", { count: list.length }));
     });
 
   const pair = () => {
@@ -69,10 +71,10 @@ export function AdbServerPanel({
     const code = pairCode.trim();
     if (!address || !code) return;
     return run(async () => {
-      onStatus(`Pairing ${address}...`);
+      onStatus(t("ui.status.pairing", { address }));
       await makeClient().wireless.pair(address, code);
-      onLog(`Paired ${address}`);
-      onStatus("Paired. Now connect using the IP:port shown on device.");
+      onLog(t("ui.log.paired", { address }));
+      onStatus(t("ui.status.paired"));
     });
   };
 
@@ -80,9 +82,9 @@ export function AdbServerPanel({
     const address = wirelessAddress.trim();
     if (!address) return;
     return run(async () => {
-      onStatus(`Connecting ADB server to ${address}...`);
+      onStatus(t("ui.status.serverConnecting", { address }));
       await makeClient().wireless.connect(address);
-      onLog(`ADB server connected to ${address}`);
+      onLog(t("ui.log.serverConnected", { address }));
       await refresh();
     });
   };
@@ -92,12 +94,12 @@ export function AdbServerPanel({
       <div className="flex flex-wrap items-end gap-2">
         <button type="button" onClick={() => void refresh()} className={buttonClass}>
           <RefreshCw className="h-3.5 w-3.5" />
-          List Devices
+          {t("ui.action.listDevices")}
         </button>
         {devices.length > 0 && (
           <Select value={selected} onValueChange={setSelected}>
             <SelectTrigger className="h-7 w-52 text-xs">
-              <SelectValue placeholder="Select device" />
+              <SelectValue placeholder={t("ui.server.selectDevice")} />
             </SelectTrigger>
             <SelectContent>
               {devices.map((d) => (
@@ -111,7 +113,7 @@ export function AdbServerPanel({
         {children}
         <ConnectButtons
           connecting={connecting}
-          label="Mirror Selected"
+          label={t("ui.action.mirror")}
           icon={MonitorSmartphone}
           onConnect={() => onMirror(selected || devices[0]?.serial)}
           onCancel={onCancel}
@@ -121,28 +123,28 @@ export function AdbServerPanel({
       <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
         <input
           className={`w-44 text-xs ${inputClass}`}
-          placeholder="Pair IP:port (192.168.1.x:37123)"
+          placeholder={t("ui.server.pairAddress")}
           value={pairAddress}
           onChange={(e) => setPairAddress(e.target.value)}
         />
         <input
           className={`w-28 text-xs ${inputClass}`}
-          placeholder="6-digit code"
+          placeholder={t("ui.server.pairCode")}
           value={pairCode}
           onChange={(e) => setPairCode(e.target.value)}
         />
         <button type="button" onClick={() => void pair()} className={buttonClass}>
-          Pair
+          {t("ui.action.pair")}
         </button>
         <input
           className={`w-44 text-xs ${inputClass}`}
-          placeholder="Connect IP:port"
+          placeholder={t("ui.server.connectAddress")}
           value={wirelessAddress}
           onChange={(e) => setWirelessAddress(e.target.value)}
         />
         <button type="button" onClick={() => void wirelessConnect()} className={buttonClass}>
           <Wifi className="h-3 w-3" />
-          adb connect
+          {t("ui.action.adbConnect")}
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Adb } from "@yume-chan/adb";
 import { connectDirectAdb, createWsAdbServerClient } from "./adb-ws-stream.js";
@@ -22,8 +23,9 @@ const MAX_LOG_LINES = 40;
  * cannot touch the state of the next one.
  */
 export function useScrcpyConnection(api: ScrcpyApi) {
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<ConnectionPhase>("idle");
-  const [status, setStatus] = useState("Idle");
+  const [status, setStatus] = useState(() => t("ui.status.idle"));
   const [error, setError] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const [videoSize, setVideoSize] = useState({ width: 0, height: 0 });
@@ -46,8 +48,8 @@ export function useScrcpyConnection(api: ScrcpyApi) {
   const cancel = useCallback(() => {
     stopRun();
     setPhase("idle");
-    setStatus("Cancelled");
-  }, [stopRun]);
+    setStatus(t("ui.status.cancelled"));
+  }, [stopRun, t]);
 
   const disconnect = useCallback(async () => {
     stopRun();
@@ -56,8 +58,8 @@ export function useScrcpyConnection(api: ScrcpyApi) {
     setPhase("idle");
     setVideoSize({ width: 0, height: 0 });
     await current?.close();
-    setStatus("Disconnected");
-  }, [stopRun]);
+    setStatus(t("ui.status.disconnected"));
+  }, [stopRun, t]);
 
   useEffect(
     () => () => {
@@ -79,7 +81,7 @@ export function useScrcpyConnection(api: ScrcpyApi) {
 
       setError(null);
       setPhase("connecting");
-      setStatus("Preparing connection...");
+      setStatus(t("ui.status.preparing"));
       setLogs([]);
 
       try {
@@ -98,7 +100,7 @@ export function useScrcpyConnection(api: ScrcpyApi) {
             api.openTarget({ mode: "adb-server" }),
             abort.signal,
           );
-          setStatus("Connecting via ADB server...");
+          setStatus(t("ui.status.viaServer"));
           adb = await client.createAdb(target.serial ? { serial: target.serial } : { tcp: true });
         }
 
@@ -114,7 +116,7 @@ export function useScrcpyConnection(api: ScrcpyApi) {
             if (!isCurrent()) return;
             sessionRef.current = null;
             setPhase("idle");
-            setStatus("Session exited");
+            setStatus(t("ui.status.exited"));
           },
         });
 
@@ -130,12 +132,12 @@ export function useScrcpyConnection(api: ScrcpyApi) {
         if (!isCurrent() || abort.signal.aborted) return false;
         abortRef.current = null;
         setError(errorMessage(err));
-        setStatus("Connection failed");
+        setStatus(t("ui.status.failed"));
         setPhase("idle");
         return false;
       }
     },
-    [api, appendLog],
+    [api, appendLog, t],
   );
 
   return {

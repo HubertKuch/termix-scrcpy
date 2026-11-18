@@ -38,7 +38,7 @@ describe(`${manifest.id} activate`, () => {
       } as never,
     });
     rendered.renderTab("scrcpy", { isVisible: true });
-    expect(await screen.findByText("Scrcpy (Wi-Fi ADB POC)")).toBeTruthy();
+    expect(await screen.findByText("Scrcpy")).toBeTruthy();
     expect(screen.getByPlaceholderText("192.168.1.100")).toBeTruthy();
   });
 

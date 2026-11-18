@@ -1,6 +1,6 @@
 import { Smartphone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { TabProps, TermixApp } from "@termix-ssh/plugin-sdk/frontend";
+import { useTranslation, type TabProps, type TermixApp } from "@termix-ssh/plugin-sdk/frontend";
 import { createWsAdbServerClient } from "./adb-ws-stream.js";
 import { createApi, type ConnectionMode, type SavedDevice } from "./api.js";
 import { AdbServerPanel } from "./components/AdbServerPanel.js";
@@ -23,6 +23,7 @@ export function createScrcpyTab(app: TermixApp) {
   const api = createApi(app);
 
   return function ScrcpyTab({ isVisible }: TabProps) {
+    const { t } = useTranslation();
     const [mode, setMode] = useState<ConnectionMode>("direct");
     const [host, setHost] = useState("192.168.1.100");
     const [port, setPort] = useState("5555");
@@ -64,7 +65,7 @@ export function createScrcpyTab(app: TermixApp) {
     const connectDirect = () => {
       const cleanHost = host.trim();
       if (!cleanHost) {
-        conn.setError("Device IP is required");
+        conn.setError(t("ui.error.deviceIpRequired"));
         return;
       }
       void start({ mode: "direct", host: cleanHost, port: Number(port) || 5555 });
@@ -98,7 +99,7 @@ export function createScrcpyTab(app: TermixApp) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
           <div className="flex items-center gap-2">
             <Smartphone className="h-4 w-4" />
-            <span className="font-semibold">Scrcpy (Wi-Fi ADB POC)</span>
+            <span className="font-semibold">{t("ui.title")}</span>
             <span className="rounded border border-border px-2 py-0.5 text-xs text-muted-foreground">
               {conn.status}
             </span>
@@ -109,8 +110,8 @@ export function createScrcpyTab(app: TermixApp) {
             )}
           </div>
           <div className="flex items-center gap-1">
-            {modeButton("direct", "Direct TCP (IP:5555)")}
-            {canUseAdbServer && modeButton("adb-server", "ADB Server")}
+            {modeButton("direct", t("ui.mode.direct"))}
+            {canUseAdbServer && modeButton("adb-server", t("ui.mode.adbServer"))}
           </div>
         </div>
 
@@ -130,7 +131,7 @@ export function createScrcpyTab(app: TermixApp) {
           >
             {mode === "direct" ? (
               <div className="flex flex-wrap items-end gap-2">
-                <Field label="Device IP">
+                <Field label={t("ui.field.deviceIp")}>
                   <input
                     className={`w-44 ${inputClass}`}
                     value={host}
@@ -139,7 +140,7 @@ export function createScrcpyTab(app: TermixApp) {
                     required
                   />
                 </Field>
-                <Field label="ADB Port">
+                <Field label={t("ui.field.adbPort")}>
                   <input
                     className={`w-24 ${inputClass}`}
                     value={port}
@@ -152,7 +153,7 @@ export function createScrcpyTab(app: TermixApp) {
                 {streamFields}
                 <ConnectButtons
                   connecting={connecting}
-                  label="Connect"
+                  label={t("ui.action.connect")}
                   onConnect={connectDirect}
                   onCancel={conn.cancel}
                 />

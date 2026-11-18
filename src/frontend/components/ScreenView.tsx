@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject, type WheelEvent } from "react";
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import {
   AndroidKeyEventAction,
   AndroidMotionEventAction,
@@ -25,6 +26,7 @@ export function ScreenView({
   session: () => ScrcpySessionHandle | null;
   showHint: boolean;
 }) {
+  const { t } = useTranslation();
   const activePointerRef = useRef<number | null>(null);
 
   const handlePointer = (action: AndroidMotionEventAction, e: PointerEvent<HTMLCanvasElement>) => {
@@ -119,11 +121,8 @@ export function ScreenView({
       />
       {showHint && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center text-xs text-muted-foreground">
-          <p>Direct TCP requires ADB listening on TCP (e.g. `adb tcpip 5555`).</p>
-          <p>
-            Android 11+ Wireless Debugging with pairing code works via ADB Server mode (needs the
-            ADB server permission).
-          </p>
+          <p>{t("ui.hint.direct")}</p>
+          <p>{t("ui.hint.adbServer")}</p>
         </div>
       )}
     </div>

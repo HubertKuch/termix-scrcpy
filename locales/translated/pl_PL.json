@@ -1,0 +1,103 @@
+{
+  "plugin": {
+    "name": "Scrcpy",
+    "description": "Podgląd i sterowanie urządzeniami Android przez Wi-Fi ADB w zakładce Termix (POC)."
+  },
+  "tab": { "title": "Scrcpy" },
+  "permissions": {
+    "use": {
+      "title": "Korzystanie ze Scrcpy",
+      "description": "Otwieranie zakładki Scrcpy i łączenie z urządzeniami Android przez Wi-Fi ADB."
+    },
+    "adbServer": {
+      "title": "Serwer ADB na hoście",
+      "description": "Łączenie przez serwer ADB działający na hoście Termix. Daje dostęp do wszystkich urządzeń sparowanych z tym serwerem."
+    }
+  },
+  "settings": {
+    "groups": { "network": "Dostęp sieciowy" },
+    "allowedNetworks": {
+      "label": "Dozwolone sieci prywatne",
+      "description": "Zakresy CIDR (po przecinku), w których mogą być urządzenia. Loopback i adresy link-local są zawsze blokowane."
+    },
+    "allowPublicTargets": {
+      "label": "Zezwalaj na adresy publiczne",
+      "description": "Pozwala łączyć się z urządzeniami o publicznych (internetowych) adresach IP."
+    },
+    "allowedPorts": {
+      "label": "Dozwolone porty",
+      "description": "Porty lub zakresy dla połączeń bezpośrednich, np. 5555, 30000-49999 (debugowanie bezprzewodowe Androida)."
+    },
+    "adbServerAddress": {
+      "label": "Adres serwera ADB",
+      "description": "IP:port serwera ADB używanego w trybie ADB Server."
+    },
+    "maxTunnelsPerUser": {
+      "label": "Maks. połączeń na użytkownika",
+      "description": "Liczba tuneli TCP, które jeden użytkownik może mieć otwarte jednocześnie."
+    }
+  },
+  "ui": {
+    "title": "Scrcpy",
+    "mode": { "direct": "Bezpośrednio (TCP)", "adbServer": "Serwer ADB" },
+    "field": {
+      "deviceIp": "IP urządzenia",
+      "adbPort": "Port ADB",
+      "maxSize": "Maks. rozmiar",
+      "mbps": "Mb/s",
+      "fps": "FPS"
+    },
+    "action": {
+      "connect": "Połącz",
+      "connecting": "Łączenie...",
+      "cancel": "Anuluj",
+      "mirror": "Pokaż wybrane",
+      "listDevices": "Lista urządzeń",
+      "pair": "Sparuj",
+      "adbConnect": "adb connect",
+      "rotate": "Obróć",
+      "disconnect": "Rozłącz",
+      "remove": "Usuń {{label}}"
+    },
+    "key": {
+      "back": "Wstecz",
+      "home": "Ekran główny",
+      "recents": "Ostatnie",
+      "volumeUp": "Głośniej",
+      "volumeDown": "Ciszej",
+      "power": "Zasilanie"
+    },
+    "server": {
+      "selectDevice": "Wybierz urządzenie",
+      "pairAddress": "IP:port parowania (192.168.1.x:37123)",
+      "pairCode": "6-cyfrowy kod",
+      "connectAddress": "IP:port połączenia"
+    },
+    "recent": "Ostatnie:",
+    "logs": "Logi Scrcpy ({{count}})",
+    "hint": {
+      "direct": "Tryb bezpośredni wymaga ADB nasłuchującego na TCP (np. `adb tcpip 5555`).",
+      "adbServer": "Debugowanie bezprzewodowe Androida 11+ z kodem parowania działa w trybie Serwer ADB (wymaga uprawnienia do serwera ADB)."
+    },
+    "error": { "deviceIpRequired": "Podaj IP urządzenia" },
+    "status": {
+      "idle": "Bezczynny",
+      "preparing": "Przygotowanie połączenia...",
+      "viaServer": "Łączenie przez serwer ADB...",
+      "cancelled": "Anulowano",
+      "disconnected": "Rozłączono",
+      "exited": "Sesja zakończona",
+      "failed": "Nie udało się połączyć",
+      "error": "Błąd",
+      "querying": "Odpytywanie serwera ADB...",
+      "serverReady": "Serwer ADB gotowy (urządzeń: {{count}})",
+      "pairing": "Parowanie {{address}}...",
+      "paired": "Sparowano. Teraz połącz się z IP:port widocznym na urządzeniu.",
+      "serverConnecting": "Łączenie serwera ADB z {{address}}..."
+    },
+    "log": {
+      "paired": "Sparowano {{address}}",
+      "serverConnected": "Serwer ADB połączony z {{address}}"
+    }
+  }
+}

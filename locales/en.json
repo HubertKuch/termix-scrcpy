@@ -40,5 +40,73 @@
       "label": "Max connections per user",
       "description": "Open TCP tunnels one user may hold at once."
     }
+  },
+  "ui": {
+    "title": "Scrcpy",
+    "mode": {
+      "direct": "Direct TCP",
+      "adbServer": "ADB Server"
+    },
+    "field": {
+      "deviceIp": "Device IP",
+      "adbPort": "ADB Port",
+      "maxSize": "Max Size",
+      "mbps": "Mbps",
+      "fps": "FPS"
+    },
+    "action": {
+      "connect": "Connect",
+      "connecting": "Connecting...",
+      "cancel": "Cancel",
+      "mirror": "Mirror Selected",
+      "listDevices": "List Devices",
+      "pair": "Pair",
+      "adbConnect": "adb connect",
+      "rotate": "Rotate",
+      "disconnect": "Disconnect",
+      "remove": "Remove {{label}}"
+    },
+    "key": {
+      "back": "Back",
+      "home": "Home",
+      "recents": "Recents",
+      "volumeUp": "Vol+",
+      "volumeDown": "Vol-",
+      "power": "Power"
+    },
+    "server": {
+      "selectDevice": "Select device",
+      "pairAddress": "Pair IP:port (192.168.1.x:37123)",
+      "pairCode": "6-digit code",
+      "connectAddress": "Connect IP:port"
+    },
+    "recent": "Recent:",
+    "logs": "Scrcpy logs ({{count}})",
+    "hint": {
+      "direct": "Direct TCP requires ADB listening on TCP (e.g. `adb tcpip 5555`).",
+      "adbServer": "Android 11+ Wireless Debugging with pairing code works via ADB Server mode (needs the ADB server permission)."
+    },
+    "error": {
+      "deviceIpRequired": "Device IP is required"
+    },
+    "status": {
+      "idle": "Idle",
+      "preparing": "Preparing connection...",
+      "viaServer": "Connecting via ADB server...",
+      "cancelled": "Cancelled",
+      "disconnected": "Disconnected",
+      "exited": "Session exited",
+      "failed": "Connection failed",
+      "error": "Error",
+      "querying": "Querying ADB server...",
+      "serverReady": "ADB server ready ({{count}} device(s))",
+      "pairing": "Pairing {{address}}...",
+      "paired": "Paired. Now connect using the IP:port shown on device.",
+      "serverConnecting": "Connecting ADB server to {{address}}..."
+    },
+    "log": {
+      "paired": "Paired {{address}}",
+      "serverConnected": "ADB server connected to {{address}}"
+    }
   }
 }

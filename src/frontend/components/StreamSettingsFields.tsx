@@ -1,3 +1,4 @@
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import type { ScrcpySessionConfig } from "../scrcpy-session.js";
 import { Field } from "./Field.js";
 import { inputClass } from "./styles.js";
@@ -30,19 +31,20 @@ export function StreamSettingsFields({
   value: StreamSettings;
   onChange: (next: StreamSettings) => void;
 }) {
+  const { t } = useTranslation();
   const bind = (key: keyof StreamSettings) => ({
     value: value[key],
     onChange: (e: { target: { value: string } }) => onChange({ ...value, [key]: e.target.value }),
   });
   return (
     <>
-      <Field label="Max Size">
+      <Field label={t("ui.field.maxSize")}>
         <input className={`w-20 ${inputClass}`} inputMode="numeric" {...bind("maxSize")} />
       </Field>
-      <Field label="Mbps">
+      <Field label={t("ui.field.mbps")}>
         <input className={`w-16 ${inputClass}`} inputMode="numeric" {...bind("bitRateMbps")} />
       </Field>
-      <Field label="FPS">
+      <Field label={t("ui.field.fps")}>
         <input className={`w-16 ${inputClass}`} inputMode="numeric" {...bind("maxFps")} />
       </Field>
     </>
