@@ -87,8 +87,9 @@ export function registerRoutes(
         if (!(await ctx.rbac.has(PERMISSION_ADB_SERVER))) {
           return res.status(403).json({ error: "ADB server mode is not allowed for your role" });
         }
-        const server = parseAdbServerAddress(await ctx.settings.get("adbServerAddress"));
-        target = { ...server, label: "adb-server" };
+        const settings = await ctx.settings.getAll("admin");
+        const server = parseAdbServerAddress(settings.adbServerAddress);
+        target = { ...server, label: "adb-server", adbPolicy: buildPolicy(settings) };
       } else {
         const host = parseHost(req.body?.host);
         const port = parsePort(req.body?.port);

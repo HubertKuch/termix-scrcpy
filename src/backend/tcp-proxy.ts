@@ -3,6 +3,8 @@ import type { IncomingMessage } from "node:http";
 import net from "node:net";
 import type { WebSocket } from "ws";
 import type { PluginLogger } from "@termix-ssh/plugin-sdk/backend";
+import { checkAdbService, parseFirstRequest } from "./adb-server-filter.js";
+import type { TargetPolicy } from "./target-policy.js";
 
 export type ConnectionMode = "direct" | "adb-server";
 
@@ -14,6 +16,11 @@ export interface TcpTarget {
   label: string;
   address: string;
   port: number;
+  /**
+   * Set for adb-server tunnels: the first request on the socket is checked
+   * against this policy before anything reaches the ADB server.
+   */
+  adbPolicy?: TargetPolicy;
 }
 
 interface StoredToken extends TcpTarget {
@@ -219,10 +226,34 @@ export function bridgeWebSocketToTcp(params: {
 
   socket.once("close", () => teardown(1000, "TCP closed"));
 
+  /** Bytes held back until the first ADB server request has been checked. */
+  let inspecting: Buffer | null = target.adbPolicy ? Buffer.alloc(0) : null;
+
+  const refuseAdbRequest = (reason: string) => {
+    log.warn(`adb request refused user=${userId}: ${reason}`);
+    if (ws.readyState === ws.OPEN) {
+      const message = Buffer.from(reason, "utf8");
+      const header = message.length.toString(16).padStart(4, "0");
+      // The ADB server's own failure reply, so the client shows the reason.
+      ws.send(Buffer.concat([Buffer.from(`FAIL${header}`, "latin1"), message]), { binary: true });
+    }
+    teardown(1000, "ADB request refused");
+  };
+
   ws.on("message", (raw) => {
     if (closed) return;
-    const chunk = toBuffer(raw);
+    let chunk = toBuffer(raw);
     bytesUp += chunk.length;
+    if (inspecting) {
+      inspecting = Buffer.concat([inspecting, chunk]);
+      const parsed = parseFirstRequest(inspecting);
+      if (!parsed.done) return;
+      if ("error" in parsed) return refuseAdbRequest(parsed.error);
+      const reason = checkAdbService(parsed.service, target.adbPolicy!);
+      if (reason) return refuseAdbRequest(reason);
+      chunk = inspecting;
+      inspecting = null;
+    }
     if (!tcpReady) {
       pendingBytes += chunk.length;
       if (pendingBytes > MAX_PENDING_BYTES) {
