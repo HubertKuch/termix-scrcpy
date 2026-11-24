@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import type { Request, Response, Router } from "express";
 import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
 import {
@@ -21,6 +22,18 @@ const DEVICES_KV_PREFIX = "devices:";
 const ADB_KEY_KV_PREFIX = "adb-key:";
 const MAX_SAVED_DEVICES = 12;
 const MAX_LABEL_LENGTH = 64;
+
+const generateKeyPair = promisify(crypto.generateKeyPair);
+
+/** A new ADB RSA key as base64 PKCS#8 DER, generated off the event loop. */
+async function newAdbKey(): Promise<string> {
+  const { privateKey } = await generateKeyPair("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "der" },
+    publicKeyEncoding: { type: "spki", format: "der" },
+  });
+  return privateKey.toString("base64");
+}
 
 export const PERMISSION_USE = "use";
 export const PERMISSION_ADB_SERVER = "adb-server";
@@ -67,6 +80,27 @@ export function registerRoutes(
   const actor = () => ctx.currentActor() as string;
   const devicesKey = () => `${DEVICES_KV_PREFIX}${actor()}`;
   const adbKeyKey = () => `${ADB_KEY_KV_PREFIX}${actor()}`;
+
+  /** In-flight key creation per user, so parallel first requests share one key. */
+  const creatingKeys = new Map<string, Promise<string>>();
+
+  const loadOrCreateKey = async (userId: string): Promise<string> => {
+    const kvKey = `${ADB_KEY_KV_PREFIX}${userId}`;
+    const existing = await ctx.kv.get(kvKey);
+    if (typeof existing === "string" && existing) return existing;
+
+    let pending = creatingKeys.get(userId);
+    if (!pending) {
+      pending = newAdbKey()
+        .then(async (key) => {
+          await ctx.kv.set(kvKey, key);
+          return key;
+        })
+        .finally(() => creatingKeys.delete(userId));
+      creatingKeys.set(userId, pending);
+    }
+    return pending;
+  };
 
   const readDevices = async (): Promise<SavedDevice[]> => {
     const raw = await ctx.kv.get(devicesKey());
@@ -121,16 +155,7 @@ export function registerRoutes(
    * and can be rotated with DELETE (the phone then asks to authorize again).
    */
   router.get("/adb-key", async (_req: Request, res: Response) => {
-    let privateKeyBase64 = await ctx.kv.get(adbKeyKey());
-    if (typeof privateKeyBase64 !== "string" || !privateKeyBase64) {
-      const { privateKey } = crypto.generateKeyPairSync("rsa", {
-        modulusLength: 2048,
-        privateKeyEncoding: { type: "pkcs8", format: "der" },
-        publicKeyEncoding: { type: "spki", format: "der" },
-      });
-      privateKeyBase64 = privateKey.toString("base64");
-      await ctx.kv.set(adbKeyKey(), privateKeyBase64);
-    }
+    const privateKeyBase64 = await loadOrCreateKey(actor());
     res.setHeader("Cache-Control", "no-store");
     res.json({ privateKeyBase64, name: `TermixScrcpy@${actor()}` });
   });
