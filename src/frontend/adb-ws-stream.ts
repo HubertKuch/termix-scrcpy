@@ -59,7 +59,7 @@ function openWebSocket(
     };
     const onError = () => {
       cleanup();
-      reject(new Error(`WebSocket connection failed: ${target.url}`));
+      reject(new Error("WebSocket connection to the Termix tunnel failed"));
     };
     const onAbort = () => {
       cleanup();
@@ -255,7 +255,7 @@ export async function connectDirectAdb(
 
   onStatus?.("Opening WebSocket TCP tunnel...");
   const target = await openTarget();
-  onLog?.(`Dialing WS ${target.url}`);
+  onLog?.("Opening WebSocket tunnel...");
   throwIfAborted(signal);
   const ws = await openWebSocket(target, signal);
   onLog?.("WebSocket tunnel opened");
