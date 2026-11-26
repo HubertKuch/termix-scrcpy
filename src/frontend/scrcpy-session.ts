@@ -53,56 +53,73 @@ export async function startScrcpySession(params: {
   onSizeChanged?: (size: { width: number; height: number }) => void;
   onExit?: () => void;
 }): Promise<ScrcpySessionHandle> {
-  const { adb, canvas, config, signal, onStatus, onLog, onSizeChanged, onExit } = params;
+  const {
+    adb,
+    canvas,
+    config,
+    signal,
+    onStatus,
+    onLog,
+    onSizeChanged,
+    onExit,
+  } = params;
 
-  const checkAborted = async () => {
-    if (signal?.aborted) {
-      await adb.close().catch(() => {});
-      throw new Error("Connection cancelled");
-    }
-  };
+  const cancelled = () => new Error("Connection cancelled");
 
   if (!WebCodecsVideoDecoder.isSupported) {
+    await adb.close().catch(() => {});
     throw new Error(
       "WebCodecs VideoDecoder API is unavailable in this browser/WebView.",
     );
   }
 
-  await checkAborted();
-  onStatus?.(`Pushing scrcpy-server v${SCRCPY_SERVER_VERSION}...`);
-  await AdbScrcpyClient.pushServer(
-    adb,
-    bytesStream(getScrcpyServerBytes()),
-    SCRCPY_DEVICE_SERVER_PATH,
-  );
+  // Until the session is handed back, any failure must close what was opened,
+  // or the ADB transport (and the scrcpy server on the phone) stay alive.
+  let client: AdbScrcpyClient<AdbScrcpyOptions3_3_3<true>> | undefined;
+  let videoStream: Awaited<
+    AdbScrcpyClient<AdbScrcpyOptions3_3_3<true>>["videoStream"]
+  >;
+  let decoder: WebCodecsVideoDecoder;
+  try {
+    if (signal?.aborted) throw cancelled();
+    onStatus?.(`Pushing scrcpy-server v${SCRCPY_SERVER_VERSION}...`);
+    await AdbScrcpyClient.pushServer(
+      adb,
+      bytesStream(getScrcpyServerBytes()),
+      SCRCPY_DEVICE_SERVER_PATH,
+    );
 
-  await checkAborted();
-  onStatus?.("Starting scrcpy stream...");
-  const options = new AdbScrcpyOptions3_3_3(
-    {
-      tunnelForward: true,
-      video: true,
-      audio: false,
-      control: true,
-      videoCodec: "h264",
-      maxSize: config.maxSize,
-      videoBitRate: config.videoBitRate,
-      maxFps: config.maxFps,
-      cleanup: true,
-    },
-    { version: SCRCPY_SERVER_VERSION },
-  );
-
-  const client = await AdbScrcpyClient.start(
-    adb,
-    SCRCPY_DEVICE_SERVER_PATH,
-    options,
-  );
-
-  if (signal?.aborted) {
-    await client.close().catch(() => {});
+    if (signal?.aborted) throw cancelled();
+    onStatus?.("Starting scrcpy stream...");
+    const options = new AdbScrcpyOptions3_3_3(
+      {
+        tunnelForward: true,
+        video: true,
+        audio: false,
+        control: true,
+        videoCodec: "h264",
+        maxSize: config.maxSize,
+        videoBitRate: config.videoBitRate,
+        maxFps: config.maxFps,
+        cleanup: true,
+      },
+      { version: SCRCPY_SERVER_VERSION },
+    );
+    client = await AdbScrcpyClient.start(
+      adb,
+      SCRCPY_DEVICE_SERVER_PATH,
+      options,
+    );
+    if (signal?.aborted) throw cancelled();
+    videoStream = await client.videoStream;
+    decoder = new WebCodecsVideoDecoder({
+      codec: videoStream.metadata.codec,
+      renderer: new BitmapVideoFrameRenderer(canvas),
+    });
+  } catch (err) {
+    await client?.close().catch(() => {});
     await adb.close().catch(() => {});
-    throw new Error("Connection cancelled");
+    throw err;
   }
 
   void client.output
@@ -114,13 +131,6 @@ export async function startScrcpySession(params: {
       }),
     )
     .catch(() => {});
-
-  const videoStream = await client.videoStream;
-  const renderer = new BitmapVideoFrameRenderer(canvas);
-  const decoder = new WebCodecsVideoDecoder({
-    codec: videoStream.metadata.codec,
-    renderer,
-  });
 
   const videoSize = {
     width: videoStream.width || videoStream.metadata.width || 1080,
@@ -134,13 +144,11 @@ export async function startScrcpySession(params: {
     onSizeChanged?.({ width, height });
   });
 
-  void videoStream.stream
-    .pipeTo(decoder.writable)
-    .catch((err: unknown) => {
-      onLog?.(
-        `Video pipeline ended: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    });
+  void videoStream.stream.pipeTo(decoder.writable).catch((err: unknown) => {
+    onLog?.(
+      `Video pipeline ended: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  });
 
   void client.exited
     .catch(() => {})
@@ -188,8 +196,14 @@ export function clientToVideoCoords(
   if (rect.width <= 0 || rect.height <= 0) return null;
   if (videoSize.width <= 0 || videoSize.height <= 0) return null;
 
-  const relX = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
-  const relY = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
+  const relX = Math.min(
+    Math.max((event.clientX - rect.left) / rect.width, 0),
+    1,
+  );
+  const relY = Math.min(
+    Math.max((event.clientY - rect.top) / rect.height, 0),
+    1,
+  );
 
   return {
     x: Math.round(relX * videoSize.width),
