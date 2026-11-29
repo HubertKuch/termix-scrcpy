@@ -1,13 +1,13 @@
-import net from "node:net";
 import type { AddressInfo } from "node:net";
-import { WebSocket, WebSocketServer } from "ws";
+import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { WebSocket, WebSocketServer } from "ws";
 import {
   bridgeWebSocketToTcp,
-  TcpSessionTokenStore,
-  TunnelRegistry,
-  TooManyRequestsError,
   MAX_PENDING_TOKENS_PER_USER,
+  TcpSessionTokenStore,
+  TooManyRequestsError,
+  TunnelRegistry,
 } from "../../src/backend/tcp-proxy.js";
 
 const silentLog = {
@@ -22,7 +22,9 @@ const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   while (cleanup.length > 0) {
     const fn = cleanup.pop();
-    if (fn) await fn();
+    if (fn) {
+      await fn();
+    }
   }
 });
 
@@ -46,7 +48,9 @@ describe("TcpSessionTokenStore", () => {
 
   it("limits pending tokens per user", () => {
     const store = new TcpSessionTokenStore();
-    for (let i = 0; i < MAX_PENDING_TOKENS_PER_USER; i++) store.mint(target);
+    for (let i = 0; i < MAX_PENDING_TOKENS_PER_USER; i++) {
+      store.mint(target);
+    }
     expect(() => store.mint(target)).toThrow(TooManyRequestsError);
     expect(() => store.mint({ ...target, userId: "user-2" })).not.toThrow();
   });
@@ -59,7 +63,7 @@ describe("TunnelRegistry", () => {
     const b = registry.acquire("u", () => {});
     expect(a && b).toBeTruthy();
     expect(registry.acquire("u", () => {})).toBeNull();
-    a!();
+    a?.();
     expect(registry.acquire("u", () => {})).not.toBeNull();
   });
 });

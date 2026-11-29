@@ -6,8 +6,8 @@ import {
   AndroidKeyEventMeta,
   AndroidMotionEventAction,
   AndroidMotionEventButton,
-  ScrcpyPointerId,
   type ScrcpyControlMessageWriter,
+  ScrcpyPointerId,
 } from "@yume-chan/scrcpy";
 import {
   BitmapVideoFrameRenderer,
@@ -53,35 +53,24 @@ export async function startScrcpySession(params: {
   onSizeChanged?: (size: { width: number; height: number }) => void;
   onExit?: () => void;
 }): Promise<ScrcpySessionHandle> {
-  const {
-    adb,
-    canvas,
-    config,
-    signal,
-    onStatus,
-    onLog,
-    onSizeChanged,
-    onExit,
-  } = params;
+  const { adb, canvas, config, signal, onStatus, onLog, onSizeChanged, onExit } = params;
 
   const cancelled = () => new Error("Connection cancelled");
 
   if (!WebCodecsVideoDecoder.isSupported) {
     await adb.close().catch(() => {});
-    throw new Error(
-      "WebCodecs VideoDecoder API is unavailable in this browser/WebView.",
-    );
+    throw new Error("WebCodecs VideoDecoder API is unavailable in this browser/WebView.");
   }
 
   // Until the session is handed back, any failure must close what was opened,
   // or the ADB transport (and the scrcpy server on the phone) stay alive.
   let client: AdbScrcpyClient<AdbScrcpyOptions3_3_3<true>> | undefined;
-  let videoStream: Awaited<
-    AdbScrcpyClient<AdbScrcpyOptions3_3_3<true>>["videoStream"]
-  >;
+  let videoStream: Awaited<AdbScrcpyClient<AdbScrcpyOptions3_3_3<true>>["videoStream"]>;
   let decoder: WebCodecsVideoDecoder;
   try {
-    if (signal?.aborted) throw cancelled();
+    if (signal?.aborted) {
+      throw cancelled();
+    }
     onStatus?.(`Pushing scrcpy-server v${SCRCPY_SERVER_VERSION}...`);
     await AdbScrcpyClient.pushServer(
       adb,
@@ -89,7 +78,9 @@ export async function startScrcpySession(params: {
       SCRCPY_DEVICE_SERVER_PATH,
     );
 
-    if (signal?.aborted) throw cancelled();
+    if (signal?.aborted) {
+      throw cancelled();
+    }
     onStatus?.("Starting scrcpy stream...");
     const options = new AdbScrcpyOptions3_3_3(
       {
@@ -105,12 +96,10 @@ export async function startScrcpySession(params: {
       },
       { version: SCRCPY_SERVER_VERSION },
     );
-    client = await AdbScrcpyClient.start(
-      adb,
-      SCRCPY_DEVICE_SERVER_PATH,
-      options,
-    );
-    if (signal?.aborted) throw cancelled();
+    client = await AdbScrcpyClient.start(adb, SCRCPY_DEVICE_SERVER_PATH, options);
+    if (signal?.aborted) {
+      throw cancelled();
+    }
     videoStream = await client.videoStream;
     decoder = new WebCodecsVideoDecoder({
       codec: videoStream.metadata.codec,
@@ -145,9 +134,7 @@ export async function startScrcpySession(params: {
   });
 
   void videoStream.stream.pipeTo(decoder.writable).catch((err: unknown) => {
-    onLog?.(
-      `Video pipeline ended: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    onLog?.(`Video pipeline ended: ${err instanceof Error ? err.message : String(err)}`);
   });
 
   void client.exited
@@ -165,7 +152,9 @@ export async function startScrcpySession(params: {
     controller: client.controller,
     videoSize,
     async close() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       unsubSize();
       try {
@@ -193,17 +182,15 @@ export function clientToVideoCoords(
   videoSize: { width: number; height: number },
 ): { x: number; y: number } | null {
   const rect = canvas.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  if (videoSize.width <= 0 || videoSize.height <= 0) return null;
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+  if (videoSize.width <= 0 || videoSize.height <= 0) {
+    return null;
+  }
 
-  const relX = Math.min(
-    Math.max((event.clientX - rect.left) / rect.width, 0),
-    1,
-  );
-  const relY = Math.min(
-    Math.max((event.clientY - rect.top) / rect.height, 0),
-    1,
-  );
+  const relX = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+  const relY = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
 
   return {
     x: Math.round(relX * videoSize.width),
@@ -213,9 +200,15 @@ export function clientToVideoCoords(
 
 export function mapBrowserButtons(buttons: number): number {
   let mask = 0;
-  if (buttons & 1) mask |= AndroidMotionEventButton.Primary;
-  if (buttons & 2) mask |= AndroidMotionEventButton.Secondary;
-  if (buttons & 4) mask |= AndroidMotionEventButton.Tertiary;
+  if (buttons & 1) {
+    mask |= AndroidMotionEventButton.Primary;
+  }
+  if (buttons & 2) {
+    mask |= AndroidMotionEventButton.Secondary;
+  }
+  if (buttons & 4) {
+    mask |= AndroidMotionEventButton.Tertiary;
+  }
   return mask;
 }
 
@@ -236,14 +229,24 @@ export function mapKeyboardEventToAndroid(
   event: KeyboardEvent,
 ): { keyCode: AndroidKeyCode; metaState: AndroidKeyEventMeta } | null {
   // KeyboardEvent.code names ("KeyA", "ShiftLeft", "Enter"...) match AndroidKeyCode keys.
-  if (!Object.hasOwn(AndroidKeyCode, event.code)) return null;
+  if (!Object.hasOwn(AndroidKeyCode, event.code)) {
+    return null;
+  }
   const keyCode = AndroidKeyCode[event.code as keyof typeof AndroidKeyCode];
 
   let metaState = AndroidKeyEventMeta.None as number;
-  if (event.shiftKey) metaState |= AndroidKeyEventMeta.Shift;
-  if (event.altKey) metaState |= AndroidKeyEventMeta.Alt;
-  if (event.ctrlKey) metaState |= AndroidKeyEventMeta.Ctrl;
-  if (event.metaKey) metaState |= AndroidKeyEventMeta.Meta;
+  if (event.shiftKey) {
+    metaState |= AndroidKeyEventMeta.Shift;
+  }
+  if (event.altKey) {
+    metaState |= AndroidKeyEventMeta.Alt;
+  }
+  if (event.ctrlKey) {
+    metaState |= AndroidKeyEventMeta.Ctrl;
+  }
+  if (event.metaKey) {
+    metaState |= AndroidKeyEventMeta.Meta;
+  }
 
   return { keyCode, metaState: metaState as AndroidKeyEventMeta };
 }

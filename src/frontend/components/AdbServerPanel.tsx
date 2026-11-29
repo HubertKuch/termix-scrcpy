@@ -1,8 +1,14 @@
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@termix-ssh/plugin-sdk/ui";
+import type { AdbServerClient } from "@yume-chan/adb";
 import { MonitorSmartphone, RefreshCw, Wifi } from "lucide-react";
 import { useState } from "react";
-import type { AdbServerClient } from "@yume-chan/adb";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@termix-ssh/plugin-sdk/ui";
-import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import { errorMessage } from "../api.js";
 import { ConnectButtons } from "./ConnectButtons.js";
 import { buttonClass, inputClass } from "./styles.js";
@@ -62,14 +68,18 @@ export function AdbServerPanel({
         model: d.model,
       }));
       setDevices(list);
-      if (list.length > 0 && !selected) setSelected(list[0]!.serial);
+      if (list.length > 0 && !selected) {
+        setSelected(list[0]?.serial);
+      }
       onStatus(t("ui.status.serverReady", { count: list.length }));
     });
 
   const pair = () => {
     const address = pairAddress.trim();
     const code = pairCode.trim();
-    if (!address || !code) return;
+    if (!address || !code) {
+      return;
+    }
     return run(async () => {
       onStatus(t("ui.status.pairing", { address }));
       await makeClient().wireless.pair(address, code);
@@ -80,7 +90,9 @@ export function AdbServerPanel({
 
   const wirelessConnect = () => {
     const address = wirelessAddress.trim();
-    if (!address) return;
+    if (!address) {
+      return;
+    }
     return run(async () => {
       onStatus(t("ui.status.serverConnecting", { address }));
       await makeClient().wireless.connect(address);

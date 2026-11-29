@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { AndroidKeyCode, mapKeyboardEventToAndroid } from "../../src/frontend/scrcpy-session.js";
 
 const key = (code: string, mods: Partial<KeyboardEvent> = {}) =>
-  ({ code, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...mods }) as KeyboardEvent;
+  ({
+    code,
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    ...mods,
+  }) as KeyboardEvent;
 
 describe("mapKeyboardEventToAndroid", () => {
   it("maps KeyboardEvent.code names to Android key codes", () => {

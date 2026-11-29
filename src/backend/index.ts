@@ -1,6 +1,6 @@
+import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
 import type { Router } from "express";
 import type { WebSocket } from "ws";
-import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
 import { registerRoutes } from "./routes.js";
 import { parseAdbServerAddress, parseNetworks, parsePorts } from "./target-policy.js";
 import { bridgeWebSocketToTcp, TcpSessionTokenStore, TunnelRegistry } from "./tcp-proxy.js";
@@ -23,7 +23,9 @@ export async function activate(ctx: PluginContext): Promise<void> {
   ctx.settings.onValidate("admin", (values) => {
     const errors: Record<string, string> = {};
     const check = (key: string, parse: (v: unknown) => unknown) => {
-      if (!(key in values)) return;
+      if (!(key in values)) {
+        return;
+      }
       try {
         parse(values[key]);
       } catch (err) {

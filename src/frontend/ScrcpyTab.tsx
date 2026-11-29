@@ -1,8 +1,8 @@
+import { type TabProps, type TermixApp, useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import { Smartphone } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useTranslation, type TabProps, type TermixApp } from "@termix-ssh/plugin-sdk/frontend";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createWsAdbServerClient } from "./adb-ws-stream.js";
-import { createApi, type ConnectionMode, type SavedDevice } from "./api.js";
+import { type ConnectionMode, createApi, type SavedDevice } from "./api.js";
 import { AdbServerPanel } from "./components/AdbServerPanel.js";
 import { ConnectButtons } from "./components/ConnectButtons.js";
 import { DeviceControls } from "./components/DeviceControls.js";
@@ -16,8 +16,8 @@ import {
   toSessionConfig,
 } from "./components/StreamSettingsFields.js";
 import { inputClass } from "./components/styles.js";
-import { AndroidKeyEventAction, type AndroidKeyCode } from "./scrcpy-session.js";
-import { useScrcpyConnection, type ConnectTarget } from "./use-scrcpy-connection.js";
+import { type AndroidKeyCode, AndroidKeyEventAction } from "./scrcpy-session.js";
+import { type ConnectTarget, useScrcpyConnection } from "./use-scrcpy-connection.js";
 
 export function createScrcpyTab(app: TermixApp) {
   const api = createApi(app);
@@ -39,7 +39,9 @@ export function createScrcpyTab(app: TermixApp) {
 
     useEffect(() => {
       // Saved devices are a convenience: the tab works without them.
-      if (isVisible) api.listDevices().then(setSavedDevices, () => {});
+      if (isVisible) {
+        api.listDevices().then(setSavedDevices, () => {});
+      }
     }, [isVisible]);
 
     useEffect(() => {
@@ -53,9 +55,13 @@ export function createScrcpyTab(app: TermixApp) {
 
     const start = async (target: ConnectTarget) => {
       const canvas = canvasRef.current;
-      if (!canvas || conn.phase !== "idle") return;
+      if (!canvas || conn.phase !== "idle") {
+        return;
+      }
       const ok = await conn.connect(target, toSessionConfig(stream), canvas);
-      if (!ok) return;
+      if (!ok) {
+        return;
+      }
       stageRef.current?.focus();
       if (target.mode === "direct") {
         api.saveDevice(target.host, target.port).then(setSavedDevices, () => {});
@@ -73,7 +79,9 @@ export function createScrcpyTab(app: TermixApp) {
 
     const sendKey = async (keyCode: AndroidKeyCode) => {
       const ctrl = conn.session()?.controller;
-      if (!ctrl) return;
+      if (!ctrl) {
+        return;
+      }
       for (const action of [AndroidKeyEventAction.Down, AndroidKeyEventAction.Up]) {
         await ctrl.injectKeyCode({ action, keyCode, repeat: 0, metaState: 0 });
       }
@@ -116,8 +124,8 @@ export function createScrcpyTab(app: TermixApp) {
         </div>
 
         {!connected && (
-          <div
-            onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+          <fieldset
+            onKeyDown={(e: KeyboardEvent<HTMLFieldSetElement>) => {
               if (
                 mode === "direct" &&
                 e.key === "Enter" &&
@@ -127,7 +135,7 @@ export function createScrcpyTab(app: TermixApp) {
                 connectDirect();
               }
             }}
-            className="flex flex-col gap-2 rounded border border-border p-3"
+            className="flex min-w-0 flex-col gap-2 rounded border border-border p-3"
           >
             {mode === "direct" ? (
               <div className="flex flex-wrap items-end gap-2">
@@ -182,7 +190,7 @@ export function createScrcpyTab(app: TermixApp) {
                 onRemove={(d) => api.removeDevice(d.id).then(setSavedDevices, () => {})}
               />
             )}
-          </div>
+          </fieldset>
         )}
 
         {conn.error && (

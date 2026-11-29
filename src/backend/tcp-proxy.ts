@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import net from "node:net";
-import type { WebSocket } from "ws";
 import type { PluginLogger } from "@termix-ssh/plugin-sdk/backend";
+import type { WebSocket } from "ws";
 import { checkAdbService, parseFirstRequest } from "./adb-server-filter.js";
 import type { TargetPolicy } from "./target-policy.js";
 
@@ -48,7 +48,9 @@ export class TcpSessionTokenStore {
     this.prune();
     let pending = 0;
     for (const entry of this.tokens.values()) {
-      if (entry.userId === target.userId) pending++;
+      if (entry.userId === target.userId) {
+        pending++;
+      }
     }
     if (pending >= MAX_PENDING_TOKENS_PER_USER) {
       throw new TooManyRequestsError("Too many pending connection requests");
@@ -63,7 +65,9 @@ export class TcpSessionTokenStore {
   consume(token: string, userId: string): TcpTarget | null {
     this.prune();
     const entry = this.tokens.get(token);
-    if (!entry || !userId || entry.userId !== userId) return null;
+    if (!entry || !userId || entry.userId !== userId) {
+      return null;
+    }
     this.tokens.delete(token);
     const { expiresAt: _expiresAt, ...target } = entry;
     return target;
@@ -76,7 +80,9 @@ export class TcpSessionTokenStore {
   private prune(): void {
     const now = Date.now();
     for (const [key, entry] of this.tokens) {
-      if (entry.expiresAt <= now) this.tokens.delete(key);
+      if (entry.expiresAt <= now) {
+        this.tokens.delete(key);
+      }
     }
   }
 }
@@ -90,30 +96,42 @@ export class TunnelRegistry {
   /** Registers a tunnel. Returns a release function, or null over the limit. */
   acquire(userId: string, close: () => void): (() => void) | null {
     const set = this.open.get(userId) ?? new Set();
-    if (set.size >= this.maxPerUser()) return null;
+    if (set.size >= this.maxPerUser()) {
+      return null;
+    }
     set.add(close);
     this.open.set(userId, set);
     return () => {
       set.delete(close);
-      if (set.size === 0) this.open.delete(userId);
+      if (set.size === 0) {
+        this.open.delete(userId);
+      }
     };
   }
 
   closeAll(): void {
     for (const set of this.open.values()) {
-      for (const close of [...set]) close();
+      for (const close of [...set]) {
+        close();
+      }
     }
     this.open.clear();
   }
 }
 
 function toBuffer(data: unknown): Buffer {
-  if (Buffer.isBuffer(data)) return data;
-  if (data instanceof ArrayBuffer) return Buffer.from(data);
+  if (Buffer.isBuffer(data)) {
+    return data;
+  }
+  if (data instanceof ArrayBuffer) {
+    return Buffer.from(data);
+  }
   if (ArrayBuffer.isView(data)) {
     return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   }
-  if (Array.isArray(data)) return Buffer.concat(data.map(toBuffer));
+  if (Array.isArray(data)) {
+    return Buffer.concat(data.map(toBuffer));
+  }
   return Buffer.from(String(data));
 }
 
@@ -160,11 +178,15 @@ export function bridgeWebSocketToTcp(params: {
   let tcp: net.Socket | null = null;
 
   const teardown = (wsCode = 1000, wsReason = "Closed") => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     closed = true;
     release?.();
     pendingOutbound.length = 0;
-    if (tcp && !tcp.destroyed) tcp.destroy();
+    if (tcp && !tcp.destroyed) {
+      tcp.destroy();
+    }
     if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) {
       try {
         ws.close(wsCode, wsReason);
@@ -195,20 +217,26 @@ export function bridgeWebSocketToTcp(params: {
   socket.once("connect", () => {
     tcpReady = true;
     socket.setTimeout(0);
-    for (const chunk of pendingOutbound.splice(0)) socket.write(chunk);
+    for (const chunk of pendingOutbound.splice(0)) {
+      socket.write(chunk);
+    }
     pendingBytes = 0;
   });
 
   socket.on("timeout", () => teardown(1011, "TCP connect timeout"));
 
   socket.on("data", (chunk: Buffer) => {
-    if (closed || ws.readyState !== ws.OPEN) return;
+    if (closed || ws.readyState !== ws.OPEN) {
+      return;
+    }
     bytesDown += chunk.length;
     ws.send(chunk, { binary: true });
     if (ws.bufferedAmount > WS_HIGH_WATER_BYTES) {
       socket.pause();
       const resume = () => {
-        if (closed) return;
+        if (closed) {
+          return;
+        }
         if (ws.bufferedAmount > WS_HIGH_WATER_BYTES / 2) {
           setTimeout(resume, 10);
         } else {
@@ -227,7 +255,8 @@ export function bridgeWebSocketToTcp(params: {
   socket.once("close", () => teardown(1000, "TCP closed"));
 
   /** Bytes held back until the first ADB server request has been checked. */
-  let inspecting: Buffer | null = target.adbPolicy ? Buffer.alloc(0) : null;
+  const adbPolicy = target.adbPolicy;
+  let inspecting: Buffer | null = adbPolicy ? Buffer.alloc(0) : null;
 
   const refuseAdbRequest = (reason: string) => {
     log.warn(`adb request refused user=${userId}: ${reason}`);
@@ -241,16 +270,24 @@ export function bridgeWebSocketToTcp(params: {
   };
 
   ws.on("message", (raw) => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     let chunk = toBuffer(raw);
     bytesUp += chunk.length;
-    if (inspecting) {
+    if (inspecting && adbPolicy) {
       inspecting = Buffer.concat([inspecting, chunk]);
       const parsed = parseFirstRequest(inspecting);
-      if (!parsed.done) return;
-      if ("error" in parsed) return refuseAdbRequest(parsed.error);
-      const reason = checkAdbService(parsed.service, target.adbPolicy!);
-      if (reason) return refuseAdbRequest(reason);
+      if (!parsed.done) {
+        return;
+      }
+      if ("error" in parsed) {
+        return refuseAdbRequest(parsed.error);
+      }
+      const reason = checkAdbService(parsed.service, adbPolicy);
+      if (reason) {
+        return refuseAdbRequest(reason);
+      }
       chunk = inspecting;
       inspecting = null;
     }

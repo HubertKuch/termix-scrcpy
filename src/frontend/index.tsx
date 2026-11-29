@@ -1,5 +1,5 @@
-import { Smartphone } from "lucide-react";
 import type { TermixApp } from "@termix-ssh/plugin-sdk/frontend";
+import { Smartphone } from "lucide-react";
 import { createScrcpyTab } from "./ScrcpyTab.js";
 
 const TAB_ID = "scrcpy";

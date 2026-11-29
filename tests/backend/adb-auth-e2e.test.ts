@@ -1,9 +1,9 @@
-import net from "node:net";
 import type { AddressInfo } from "node:net";
-import { WebSocket, WebSocketServer } from "ws";
+import net from "node:net";
+import { AdbCommand, AdbPacketHeader, calculateChecksum } from "@yume-chan/adb";
+import { encodeUtf8 } from "@yume-chan/struct";
 import { afterEach, describe, expect, it } from "vitest";
-import { AdbCommand, AdbPacket, AdbPacketHeader, calculateChecksum } from "@yume-chan/adb";
-import { decodeUtf8, encodeUtf8 } from "@yume-chan/struct";
+import { WebSocket, WebSocketServer } from "ws";
 import {
   bridgeWebSocketToTcp,
   TcpSessionTokenStore,
@@ -23,7 +23,9 @@ const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   while (cleanup.length > 0) {
     const fn = cleanup.pop();
-    if (fn) await fn();
+    if (fn) {
+      await fn();
+    }
   }
 });
 
@@ -56,7 +58,9 @@ describe("ADB daemon auth over WS->TCP bridge", () => {
             arg1: buf.readUInt32LE(8),
             payloadLength: buf.readUInt32LE(12),
           };
-          if (buf.length < 24 + header.payloadLength) break;
+          if (buf.length < 24 + header.payloadLength) {
+            break;
+          }
           buf = buf.subarray(24 + header.payloadLength);
           seenCommands.push({ command: header.command, arg0: header.arg0 });
 

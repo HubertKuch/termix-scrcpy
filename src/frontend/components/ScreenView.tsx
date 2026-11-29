@@ -1,5 +1,11 @@
-import { useRef, type KeyboardEvent, type PointerEvent, type RefObject, type WheelEvent } from "react";
 import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  useRef,
+  type WheelEvent,
+} from "react";
 import {
   AndroidKeyEventAction,
   AndroidMotionEventAction,
@@ -32,10 +38,14 @@ export function ScreenView({
   const handlePointer = (action: AndroidMotionEventAction, e: PointerEvent<HTMLCanvasElement>) => {
     const current = session();
     const canvas = canvasRef.current;
-    if (!current?.controller || !canvas) return;
+    if (!current?.controller || !canvas) {
+      return;
+    }
 
     const coords = clientToVideoCoords(e, canvas, current.videoSize);
-    if (!coords) return;
+    if (!coords) {
+      return;
+    }
 
     const isRelease =
       action === AndroidMotionEventAction.Up || action === AndroidMotionEventAction.Cancel;
@@ -45,7 +55,9 @@ export function ScreenView({
       canvas.setPointerCapture(e.pointerId);
       stageRef.current?.focus();
     } else if (isRelease) {
-      if (activePointerRef.current === e.pointerId) activePointerRef.current = null;
+      if (activePointerRef.current === e.pointerId) {
+        activePointerRef.current = null;
+      }
     } else if (e.buttons === 0 && e.pointerType !== "touch") {
       // Hover without a button pressed: Android has nothing to do with it.
       return;
@@ -67,9 +79,13 @@ export function ScreenView({
   const handleWheel = (e: WheelEvent<HTMLCanvasElement>) => {
     const current = session();
     const canvas = canvasRef.current;
-    if (!current?.controller || !canvas) return;
+    if (!current?.controller || !canvas) {
+      return;
+    }
     const coords = clientToVideoCoords(e, canvas, current.videoSize);
-    if (!coords) return;
+    if (!coords) {
+      return;
+    }
 
     const clampDelta = (v: number) => Math.max(-1, Math.min(1, -v / 120));
     void current.controller.injectScroll({
@@ -85,7 +101,9 @@ export function ScreenView({
 
   const handleKey = (e: KeyboardEvent<HTMLDivElement>, down: boolean) => {
     const ctrl = session()?.controller;
-    if (!ctrl) return;
+    if (!ctrl) {
+      return;
+    }
     const mapped = mapKeyboardEventToAndroid(e.nativeEvent);
     if (mapped) {
       e.preventDefault();
@@ -104,6 +122,8 @@ export function ScreenView({
   return (
     <div
       ref={stageRef}
+      role="application"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the stage takes keyboard input for the phone
       tabIndex={0}
       onKeyDown={(e) => handleKey(e, true)}
       onKeyUp={(e) => handleKey(e, false)}

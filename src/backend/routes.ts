@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
-import type { Request, Response, Router } from "express";
 import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
+import type { Request, Response, Router } from "express";
 import {
   buildPolicy,
   parseAdbServerAddress,
   resolveDirectTarget,
   TargetRefusedError,
 } from "./target-policy.js";
-import { TooManyRequestsError, type TcpSessionTokenStore } from "./tcp-proxy.js";
+import { type TcpSessionTokenStore, type TcpTarget, TooManyRequestsError } from "./tcp-proxy.js";
 
 export interface SavedDevice {
   id: string;
@@ -41,7 +41,9 @@ export const PERMISSION_ADB_SERVER = "adb-server";
 /** A host name or IP literal. Anything else is refused before DNS. */
 function parseHost(value: unknown): string | null {
   const host = typeof value === "string" ? value.trim() : "";
-  if (!host || host.length > 253) return null;
+  if (!host || host.length > 253) {
+    return null;
+  }
   return /^\[?[a-zA-Z0-9._:-]+\]?$/.test(host) ? host : null;
 }
 
@@ -87,7 +89,9 @@ export function registerRoutes(
   const loadOrCreateKey = async (userId: string): Promise<string> => {
     const kvKey = `${ADB_KEY_KV_PREFIX}${userId}`;
     const existing = await ctx.kv.get(kvKey);
-    if (typeof existing === "string" && existing) return existing;
+    if (typeof existing === "string" && existing) {
+      return existing;
+    }
 
     let pending = creatingKeys.get(userId);
     if (!pending) {
@@ -116,7 +120,7 @@ export function registerRoutes(
     const mode = req.body?.mode === "adb-server" ? "adb-server" : "direct";
 
     try {
-      let target;
+      let target: Omit<TcpTarget, "userId" | "mode">;
       if (mode === "adb-server") {
         if (!(await ctx.rbac.has(PERMISSION_ADB_SERVER))) {
           return res.status(403).json({ error: "ADB server mode is not allowed for your role" });
@@ -127,8 +131,12 @@ export function registerRoutes(
       } else {
         const host = parseHost(req.body?.host);
         const port = parsePort(req.body?.port);
-        if (!host) return res.status(400).json({ error: "Invalid host address" });
-        if (!port) return res.status(400).json({ error: "Invalid TCP port (1-65535)" });
+        if (!host) {
+          return res.status(400).json({ error: "Invalid host address" });
+        }
+        if (!port) {
+          return res.status(400).json({ error: "Invalid TCP port (1-65535)" });
+        }
         const policy = buildPolicy(await ctx.settings.getAll("admin"));
         const resolved = await resolveDirectTarget(host, port, policy);
         target = { ...resolved, label: `${host}:${port}` };

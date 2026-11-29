@@ -19,22 +19,14 @@
     "termix": ">=26.11.2-0",
     "api": "^2.0.0"
   },
-  "capabilities": [
-    "kv:own",
-    "network:serve",
-    "network:sockets",
-    "ui:surface"
-  ],
+  "capabilities": ["kv:own", "network:serve", "network:sockets", "ui:surface"],
   "contributes": {
     "tabs": [
       {
         "id": "scrcpy",
         "titleKey": "tab.title",
         "icon": "Smartphone",
-        "openFrom": [
-          "rail",
-          "palette"
-        ]
+        "openFrom": ["rail", "palette"]
       }
     ],
     "permissions": [
@@ -42,25 +34,18 @@
         "name": "use",
         "titleKey": "permissions.use.title",
         "descriptionKey": "permissions.use.description",
-        "defaultRoles": [
-          "admin",
-          "user"
-        ]
+        "defaultRoles": ["admin", "user"]
       },
       {
         "name": "adb-server",
         "titleKey": "permissions.adbServer.title",
         "descriptionKey": "permissions.adbServer.description",
-        "defaultRoles": [
-          "admin"
-        ]
+        "defaultRoles": ["admin"]
       }
     ],
     "mobile": {
       "mode": "webview",
-      "views": [
-        "scrcpy"
-      ]
+      "views": ["scrcpy"]
     },
     "settings": {
       "admin": [
@@ -110,9 +95,5 @@
     }
   },
   "locales": "locales",
-  "platforms": [
-    "linux",
-    "win32",
-    "darwin"
-  ]
+  "platforms": ["linux", "win32", "darwin"]
 }

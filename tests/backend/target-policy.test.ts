@@ -39,8 +39,11 @@ describe("checkAddress", () => {
     ["100.64.0.1", withPublic, "private network"],
   ])("%s", (address, policy, expected) => {
     const reason = checkAddress(address, policy);
-    if (expected === null) expect(reason).toBeNull();
-    else expect(reason).toContain(expected);
+    if (expected === null) {
+      expect(reason).toBeNull();
+    } else {
+      expect(reason).toContain(expected);
+    }
   });
 
   it("refuses a private range the admin did not list", () => {
@@ -65,7 +68,12 @@ describe("resolveDirectTarget", () => {
 
   it("refuses when any DNS answer is blocked", async () => {
     await expect(
-      resolveDirectTarget("evil.example", 5555, withPublic, fakeLookup(["192.168.1.9", "127.0.0.1"])),
+      resolveDirectTarget(
+        "evil.example",
+        5555,
+        withPublic,
+        fakeLookup(["192.168.1.9", "127.0.0.1"]),
+      ),
     ).rejects.toBeInstanceOf(TargetRefusedError);
   });
 

@@ -1,13 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
-import {
-  renderWithApp,
-  type RenderedPluginApp,
-} from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import * as plugin from "../../src/frontend/index";
-import manifestJson from "../../manifest.json";
+import { type RenderedPluginApp, renderWithApp } from "@termix-ssh/plugin-sdk/testing";
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import locales from "../../locales/en.json";
+import manifestJson from "../../manifest.json";
+import * as plugin from "../../src/frontend/index";
 
 const manifest = manifestJson as unknown as PluginManifest;
 let rendered: RenderedPluginApp | null = null;

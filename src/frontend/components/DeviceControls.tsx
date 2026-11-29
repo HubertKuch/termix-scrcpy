@@ -1,5 +1,7 @@
+import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import {
   Circle,
+  type LucideIcon,
   Power,
   RotateCw,
   Square,
@@ -7,9 +9,7 @@ import {
   Unplug,
   Volume2,
   VolumeX,
-  type LucideIcon,
 } from "lucide-react";
-import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
 import { AndroidKeyCode } from "../scrcpy-session.js";
 import { buttonClass } from "./styles.js";
 

@@ -1,5 +1,5 @@
-import { Plug, X, type LucideIcon } from "lucide-react";
 import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
+import { type LucideIcon, Plug, X } from "lucide-react";
 import { dangerButtonClass, primaryButtonClass } from "./styles.js";
 
 export function ConnectButtons({
@@ -18,7 +18,12 @@ export function ConnectButtons({
   const { t } = useTranslation();
   return (
     <>
-      <button type="button" disabled={connecting} onClick={onConnect} className={primaryButtonClass}>
+      <button
+        type="button"
+        disabled={connecting}
+        onClick={onConnect}
+        className={primaryButtonClass}
+      >
         <Icon className="h-3.5 w-3.5" />
         {connecting ? t("ui.action.connecting") : label}
       </button>

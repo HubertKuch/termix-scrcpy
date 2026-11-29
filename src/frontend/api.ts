@@ -31,7 +31,9 @@ export function createApi(app: TermixApp) {
       return async () => {
         const { data } = await app.api.post<{ token: string }>("/sessions", endpoint);
         const target = await app.wsUrl("/tcp");
-        if (!target) throw new Error("Could not resolve Termix WebSocket URL");
+        if (!target) {
+          throw new Error("Could not resolve Termix WebSocket URL");
+        }
         const url = new URL(target.url, window.location.href);
         url.searchParams.set("token", data.token);
         return { url: url.toString(), protocols: target.protocols };

@@ -1,7 +1,7 @@
-import net from "node:net";
 import type { AddressInfo } from "node:net";
-import { WebSocket, WebSocketServer } from "ws";
+import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { WebSocket, WebSocketServer } from "ws";
 import { checkAdbService, parseFirstRequest } from "../../src/backend/adb-server-filter.js";
 import { buildPolicy } from "../../src/backend/target-policy.js";
 import {
@@ -58,7 +58,9 @@ describe("checkAdbService", () => {
 
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
-  while (cleanup.length) await cleanup.pop()?.();
+  while (cleanup.length) {
+    await cleanup.pop()?.();
+  }
 });
 
 describe("adb-server tunnel", () => {

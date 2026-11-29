@@ -72,15 +72,17 @@ function splitList(value: unknown, fallback: string): string[] {
 export function parseNetworks(value: unknown): net.BlockList {
   const list = new net.BlockList();
   for (const entry of splitList(value, DEFAULT_ALLOWED_NETWORKS)) {
-    const [address, prefixRaw] = entry.split("/");
-    const family = net.isIP(address ?? "");
+    const [address = "", prefixRaw] = entry.split("/");
+    const family = net.isIP(address);
     const max = family === 4 ? 32 : 128;
     const prefix = prefixRaw === undefined ? max : Number(prefixRaw);
     if (!family || !Number.isInteger(prefix) || prefix < 0 || prefix > max) {
       throw new Error(`Invalid network "${entry}"`);
     }
-    list.addSubnet(address!, prefix, family === 4 ? "ipv4" : "ipv6");
-    if (family === 4) list.addSubnet(`::ffff:${address}`, prefix + 96, "ipv6");
+    list.addSubnet(address, prefix, family === 4 ? "ipv4" : "ipv6");
+    if (family === 4) {
+      list.addSubnet(`::ffff:${address}`, prefix + 96, "ipv6");
+    }
   }
   return list;
 }
@@ -151,27 +153,51 @@ export async function resolveDirectTarget(
     ? [bare]
     : await new Promise<string[]>((resolve, reject) => {
         lookup(bare, { all: true, verbatim: true }, (err, result) => {
-          if (err) return reject(new TargetRefusedError(`Could not resolve ${host}`));
+          if (err) {
+            return reject(new TargetRefusedError(`Could not resolve ${host}`));
+          }
           resolve((result as LookupAddress[]).map((r) => r.address));
         });
       });
-  if (addresses.length === 0) {
+  const [first] = addresses;
+  if (first === undefined) {
     throw new TargetRefusedError(`Could not resolve ${host}`);
   }
+
   for (const address of addresses) {
     const reason = checkAddress(address, policy);
-    if (reason) throw new TargetRefusedError(`${host}: ${reason}`);
+    if (reason) {
+      throw new TargetRefusedError(`${host}: ${reason}`);
+    }
   }
-  return { address: addresses[0]!, port };
+
+  return { address: first, port };
 }
 
-/** Parses the admin's "host:port" for the ADB server. */
+/**
+ * Splits "ip:port" or "[ipv6]:port". Host names are refused on purpose:
+ * whoever gets the address next would resolve them again.
+ */
+export function parseIpPort(value: string): ResolvedTarget | null {
+  const match = /^\[?(?<address>[^\]]+?)\]?:(?<port>\d{1,5})$/.exec(value);
+  const address = match?.groups?.address ?? "";
+  const port = Number(match?.groups?.port);
+
+  if (!net.isIP(address) || port < 1 || port > 65535) {
+    return null;
+  }
+
+  return { address, port };
+}
+
+/** Parses the admin's "ip:port" for the ADB server. */
 export function parseAdbServerAddress(value: unknown): ResolvedTarget {
   const raw = typeof value === "string" && value.trim() ? value.trim() : "127.0.0.1:5037";
-  const match = /^\[?([^\]]+?)\]?:(\d{1,5})$/.exec(raw);
-  const port = Number(match?.[2]);
-  if (!match || !net.isIP(match[1]!) || port < 1 || port > 65535) {
+  const target = parseIpPort(raw);
+
+  if (!target) {
     throw new Error(`Invalid ADB server address "${raw}" (expected IP:port)`);
   }
-  return { address: match[1]!, port };
+
+  return target;
 }

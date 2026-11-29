@@ -1,12 +1,12 @@
 import { useTranslation } from "@termix-ssh/plugin-sdk/frontend";
-import { useCallback, useEffect, useRef, useState } from "react";
 import type { Adb } from "@yume-chan/adb";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { connectDirectAdb, createWsAdbServerClient } from "./adb-ws-stream.js";
 import { errorMessage, type ScrcpyApi } from "./api.js";
 import {
-  startScrcpySession,
   type ScrcpySessionConfig,
   type ScrcpySessionHandle,
+  startScrcpySession,
 } from "./scrcpy-session.js";
 
 export type ConnectionPhase = "idle" | "connecting" | "connected";
@@ -76,7 +76,9 @@ export function useScrcpyConnection(api: ScrcpyApi) {
       const abort = new AbortController();
       abortRef.current = abort;
       const reportStatus = (msg: string) => {
-        if (isCurrent()) setStatus(msg);
+        if (isCurrent()) {
+          setStatus(msg);
+        }
       };
 
       setError(null);
@@ -113,7 +115,9 @@ export function useScrcpyConnection(api: ScrcpyApi) {
           onLog: appendLog,
           onSizeChanged: setVideoSize,
           onExit: () => {
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+              return;
+            }
             sessionRef.current = null;
             setPhase("idle");
             setStatus(t("ui.status.exited"));
@@ -129,7 +133,9 @@ export function useScrcpyConnection(api: ScrcpyApi) {
         setPhase("connected");
         return true;
       } catch (err) {
-        if (!isCurrent() || abort.signal.aborted) return false;
+        if (!isCurrent() || abort.signal.aborted) {
+          return false;
+        }
         abortRef.current = null;
         setError(errorMessage(err));
         setStatus(t("ui.status.failed"));

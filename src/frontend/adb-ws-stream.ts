@@ -1,25 +1,25 @@
+import type { PluginWsTarget } from "@termix-ssh/plugin-sdk/frontend";
 import {
   Adb,
   AdbCommand,
-  AdbDaemonTransport,
-  AdbPacket,
-  AdbPacketSerializeStream,
-  AdbServerClient,
   type AdbCredentialStore,
   type AdbDaemonConnection,
+  AdbDaemonTransport,
+  AdbPacket,
   type AdbPacketData,
   type AdbPacketInit,
+  AdbPacketSerializeStream,
   type AdbPrivateKey,
+  AdbServerClient,
 } from "@yume-chan/adb";
 import {
-  Consumable,
+  type Consumable,
   MaybeConsumable,
   PushReadableStream,
+  type ReadableWritablePair,
   StructDeserializeStream,
   TransformStream,
-  type ReadableWritablePair,
 } from "@yume-chan/stream-extra";
-import type { PluginWsTarget } from "@termix-ssh/plugin-sdk/frontend";
 
 export type OpenWsTarget = () => Promise<PluginWsTarget>;
 
@@ -29,10 +29,7 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function openWebSocket(
-  target: PluginWsTarget,
-  signal?: AbortSignal,
-): Promise<WebSocket> {
+function openWebSocket(target: PluginWsTarget, signal?: AbortSignal): Promise<WebSocket> {
   throwIfAborted(signal);
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(target.url, target.protocols);
@@ -78,10 +75,7 @@ export interface WsStreamPair
  * Wraps a connected binary WebSocket in a Web Streams pair compatible with
  * both @yume-chan/adb daemon transport and AdbServerClient.
  */
-export function wrapWebSocketAsStream(
-  ws: WebSocket,
-  onLog?: (line: string) => void,
-): WsStreamPair {
+export function wrapWebSocketAsStream(ws: WebSocket, onLog?: (line: string) => void): WsStreamPair {
   let resolveClosed!: () => void;
   const closed = new Promise<undefined>((resolve) => {
     resolveClosed = () => resolve(undefined);
@@ -178,13 +172,13 @@ function decodeBase64(b64: string): Uint8Array {
  * Fetches and caches the user's RSA PKCS#8 key from Termix's backend KV store,
  * avoiding IndexedDB/SubtleCrypto which are blocked in Termix's opaque sandbox iframe.
  */
-export function createBackendCredentialStore(
-  loadKey: LoadAdbPrivateKey,
-): AdbCredentialStore {
+export function createBackendCredentialStore(loadKey: LoadAdbPrivateKey): AdbCredentialStore {
   let cached: AdbPrivateKey | null = null;
 
   const ensureKey = async (): Promise<AdbPrivateKey> => {
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const { privateKeyBase64, name } = await loadKey();
     cached = {
       buffer: decodeBase64(privateKeyBase64),
@@ -288,15 +282,10 @@ export async function connectDirectAdb({
       }),
     ) as unknown as AdbDaemonConnection["readable"],
     writable: (() => {
-      const tx = new TransformStream<
-        Consumable<AdbPacketInit>,
-        Consumable<AdbPacketInit>
-      >({
+      const tx = new TransformStream<Consumable<AdbPacketInit>, Consumable<AdbPacketInit>>({
         transform(chunk, controller) {
           const pkt = chunk.value;
-          onLog?.(
-            `TX ${commandName(pkt.command)} arg0=${pkt.arg0} len=${pkt.payload.byteLength}`,
-          );
+          onLog?.(`TX ${commandName(pkt.command)} arg0=${pkt.arg0} len=${pkt.payload.byteLength}`);
           controller.enqueue(chunk);
         },
       });
@@ -334,9 +323,7 @@ export function createWsAdbServerClient(
 ): AdbServerClient {
   const connector: AdbServerClient.ServerConnector = {
     async connect(options) {
-      const mergedSignal = (options?.signal ?? signal) as
-        | AbortSignal
-        | undefined;
+      const mergedSignal = (options?.signal ?? signal) as AbortSignal | undefined;
       throwIfAborted(mergedSignal);
       const target = await openTarget();
       throwIfAborted(mergedSignal);
