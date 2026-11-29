@@ -131,11 +131,11 @@ describe("ADB daemon auth over WS->TCP bridge", () => {
       })(),
     ).toString("base64");
 
-    const adb = await connectDirectAdb(
-      async () => ({ url: `ws://127.0.0.1:${wsPort}/tcp?token=${token}` }),
-      async () => ({ privateKeyBase64: fakeKeyBase64, name: "TermixScrcpy@test" }),
-      `127.0.0.1:${tcpPort}`,
-    );
+    const adb = await connectDirectAdb({
+      openTarget: async () => ({ url: `ws://127.0.0.1:${wsPort}/tcp?token=${token}` }),
+      loadKey: async () => ({ privateKeyBase64: fakeKeyBase64, name: "TermixScrcpy@test" }),
+      serial: `127.0.0.1:${tcpPort}`,
+    });
 
     expect(adb.banner.model).toBe("TestPhone");
     expect(seenCommands).toEqual([

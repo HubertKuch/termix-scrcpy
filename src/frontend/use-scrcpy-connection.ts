@@ -87,14 +87,14 @@ export function useScrcpyConnection(api: ScrcpyApi) {
       try {
         let adb: Adb;
         if (target.mode === "direct") {
-          adb = await connectDirectAdb(
-            api.openTarget(target),
-            () => api.adbKey(),
-            `${target.host}:${target.port}`,
-            reportStatus,
-            abort.signal,
-            appendLog,
-          );
+          adb = await connectDirectAdb({
+            openTarget: api.openTarget(target),
+            loadKey: () => api.adbKey(),
+            serial: `${target.host}:${target.port}`,
+            onStatus: reportStatus,
+            signal: abort.signal,
+            onLog: appendLog,
+          });
         } else {
           const client = createWsAdbServerClient(
             api.openTarget({ mode: "adb-server" }),

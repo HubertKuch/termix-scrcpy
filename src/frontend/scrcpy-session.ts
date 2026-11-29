@@ -235,43 +235,9 @@ export function mapActionButton(button: number): number {
 export function mapKeyboardEventToAndroid(
   event: KeyboardEvent,
 ): { keyCode: AndroidKeyCode; metaState: AndroidKeyEventMeta } | null {
-  const code = event.code;
-  let keyCode: AndroidKeyCode | undefined;
-
-  if (code in AndroidKeyCode) {
-    keyCode = AndroidKeyCode[code as keyof typeof AndroidKeyCode];
-  } else {
-    switch (code) {
-      case "ControlLeft":
-        keyCode = AndroidKeyCode.ControlLeft;
-        break;
-      case "ControlRight":
-        keyCode = AndroidKeyCode.ControlRight;
-        break;
-      case "ShiftLeft":
-        keyCode = AndroidKeyCode.ShiftLeft;
-        break;
-      case "ShiftRight":
-        keyCode = AndroidKeyCode.ShiftRight;
-        break;
-      case "AltLeft":
-        keyCode = AndroidKeyCode.AltLeft;
-        break;
-      case "AltRight":
-        keyCode = AndroidKeyCode.AltRight;
-        break;
-      case "MetaLeft":
-        keyCode = AndroidKeyCode.MetaLeft;
-        break;
-      case "MetaRight":
-        keyCode = AndroidKeyCode.MetaRight;
-        break;
-      default:
-        keyCode = undefined;
-    }
-  }
-
-  if (keyCode === undefined) return null;
+  // KeyboardEvent.code names ("KeyA", "ShiftLeft", "Enter"...) match AndroidKeyCode keys.
+  if (!Object.hasOwn(AndroidKeyCode, event.code)) return null;
+  const keyCode = AndroidKeyCode[event.code as keyof typeof AndroidKeyCode];
 
   let metaState = AndroidKeyEventMeta.None as number;
   if (event.shiftKey) metaState |= AndroidKeyEventMeta.Shift;
